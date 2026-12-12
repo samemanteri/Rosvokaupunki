@@ -1,0 +1,291 @@
+// x east, y north in metres. Renderer Z = -y. One surface for roads AND ground.
+// Sample exactly the two rendered triangles of every four-metre square.
+const N = 301,
+  SPAN = 1200;
+function height(x, y) {
+  let a = clamp((x + 600) / 4, 0, 299.99999),
+    b = clamp((y + 600) / 4, 0, 299.99999);
+  let u = floor(a),
+    v = floor(b),
+    i = u + v * N;
+  a -= u;
+  b -= v;
+  let h = groundGrid;
+  return a >= b
+    ? h[i] * (1 - a) + h[i + 1] * (a - b) + h[i + N + 1] * b
+    : h[i] * (1 - b) + h[i + N] * (b - a) + h[i + N + 1] * a;
+}
+function sampleDEM(x, y) {
+  let a = x / 20 + 30,
+    b = y / 20 + 30,
+    u = min(59, floor(a)),
+    v = min(59, floor(b)),
+    i = v * 61 + u,
+    h = world.h;
+  if (!h) return 8 * sin(x / 110 + world.lon) * cos(y / 126) + 4 * sin((x + y) / 88);
+  return mix(mix(h[i], h[i + 1], a - u), mix(h[i + 61], h[i + 62], a - u), b - v) - h[1860];
+}
+function buildRelief() {
+  groundGrid = new Float32Array(N * N);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      let x = i * 4 - 600,
+        y = j * 4 - 600;
+      groundGrid[i + j * N] = sampleDEM(x, y) * 0.82 + 0.45 * sin(x * 0.053) * cos(y * 0.044);
+    }
+  // smooth tile and elevation spikes, keep streets driveable
+  for (let k = 0; k < 4; k++)
+    for (let a = 0; a < N * N; a++) {
+      const i = k % 2 ? a : N * N - 1 - a;
+      for (let j of [i - N, i + N, i - 1, i + 1])
+        if (j >= 0 && j < N * N && abs((i % N) - (j % N)) < 2)
+          groundGrid[i] = clamp(groundGrid[i], groundGrid[j] - 0.62, groundGrid[j] + 0.62);
+    }
+}
+function canvasLine(c, g, w, color) {
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.beginPath();
+  for (let [x, y] of g) c.lineTo(x, y);
+  c.stroke();
+}
+function roadWidth(type) {
+  return (
+    {
+      service: 4,
+      pedestrian: 4.7,
+      living_street: 5.2,
+      residential: 6.7,
+      primary: 9,
+      secondary: 8,
+      trunk: 10,
+      motorway: 10,
+    }[type] || 7.2
+  );
+}
+function planStreets() {
+  roads = [];
+  edges = new Map();
+  function add(a, b) {
+    let k = a.join();
+    if (!edges.has(k)) edges.set(k, []);
+    edges.get(k).push(b);
+  }
+  for (const [type, name, g] of world.streets)
+    for (let i = 1; i < g.length; i++) {
+      const a = g[i - 1],
+        b = g[i],
+        dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        len = hypot(dx, dy);
+      if (len < 0.2 || len > 650 || max(...a.map(abs), ...b.map(abs)) > 590) continue;
+      let r = {
+        a,
+        b,
+        type,
+        name,
+        len,
+        w: roadWidth(type),
+        x: (a[0] + b[0]) / 2,
+        y: (a[1] + b[1]) / 2,
+        angle: atan2(dx, dy),
+      };
+      roads.push(r);
+      if (type !== 'pedestrian') {
+        add(a, b);
+        add(b, a);
+      }
+    }
+  if (!roads.length) throw Error('Ei kulkukelpoisia katuja');
+}
+let minimap;
+function mapPaint(c, res, mini, cx = 0, cy = 0, extent = 1200) {
+  const s = res / extent;
+  c.setTransform(s, 0, 0, -s, res / 2 - cx * s, res / 2 + cy * s);
+  c.fillStyle = mini ? '#182a31' : '#818561';
+  c.fillRect(-600, -600, 1200, 1200);
+  if (!mini) {
+    for (let i = 0; i < 5800; i++) {
+      let x = range(-560, 560),
+        y = range(-560, 560);
+      c.fillStyle = pick(['#91a06a66', '#93905355', '#857f6933']);
+      c.beginPath();
+      c.arc(x, y, range(1, 13), 0, TAU);
+      c.fill();
+    }
+    for (const [, , g] of world.houses) canvasLine(c, g, 12, '#999389');
+  }
+  if (!mini && level.userData.parks) paintParks(c, cx, cy, extent);
+  for (const g of world.water) {
+    c.fillStyle = mini ? '#23617a' : '#58899a';
+    c.beginPath();
+    for (let [x, y] of g) c.lineTo(x, y);
+    c.fill();
+  }
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  if (!mini)
+    for (const [type, , g] of world.streets) {
+      let w = roadWidth(type);
+      canvasLine(c, g, w + 5.1, '#85827a');
+      canvasLine(c, g, w + 4.8, '#bcb8ae');
+      c.lineCap = 'butt';
+      c.setLineDash([0.055, 1.3]);
+      canvasLine(c, g, w + 4.7, '#8e8d88');
+      c.setLineDash([]);
+      c.lineCap = 'round';
+      canvasLine(c, g, w + 0.7, '#dbd5c6');
+      canvasLine(c, g, w + 0.24, '#484a4b');
+    }
+  for (const [type, , g] of world.streets)
+    canvasLine(c, g, roadWidth(type), mini ? '#768c93' : type === 'pedestrian' ? '#ad9f8c' : '#45464b');
+  c.lineCap = 'butt';
+  if (!mini)
+    for (const r of roads) {
+      const { a, b, w, len, angle } = r;
+      if (len < 7 || w < 5.5) continue;
+      c.save();
+      c.translate(...a);
+      c.rotate(-angle);
+      let v = len / 2;
+      if (len > 18) {
+        c.fillStyle = '#35383c';
+        c.beginPath();
+        c.arc(-w * 0.26, v, 0.36, 0, TAU);
+        c.fill();
+        c.strokeStyle = '#72716d';
+        c.lineWidth = 0.035;
+        c.stroke();
+        for (let j = -0.23; j < 0.25; j += 0.083)
+          canvasLine(
+            c,
+            [
+              [j - w * 0.26, v - 0.22],
+              [j - w * 0.26, v + 0.22],
+            ],
+            0.03,
+            '#545555',
+          );
+      }
+      c.strokeStyle = '#00000015';
+      for (let x of [-2.4, -0.9, 0.9, 2.4])
+        canvasLine(
+          c,
+          [
+            [x, 0],
+            [x, len],
+          ],
+          0.43,
+          '#0000000e',
+        );
+      if (len > 13) {
+        c.setLineDash([3.5, 4]);
+        canvasLine(
+          c,
+          [
+            [0, 3],
+            [0, len - 3],
+          ],
+          0.153,
+          '#ede7d6',
+        );
+        c.setLineDash([]);
+        for (let k of [-1, 1])
+          canvasLine(
+            c,
+            [
+              [k * (w / 2 - 0.38), 2],
+              [k * (w / 2 - 0.38), len - 2],
+            ],
+            0.13,
+            '#ebe3cfb0',
+          );
+        if (len > 24 && rand() < 0.38) {
+          c.fillStyle = '#efeadd';
+          for (let x = -w / 2 + 0.5; x < w / 2 - 0.5; x += 0.95) c.fillRect(x, 5, 0.53, 2.8);
+        }
+      }
+      c.restore();
+    }
+  for (let b of buildings) {
+    const g = b.g;
+    c.beginPath();
+    for (let p of g) c.lineTo(...p);
+    c.closePath();
+    if (mini) {
+      c.fillStyle = '#394e55';
+      c.fill();
+    } else {
+      c.strokeStyle = '#251c152a';
+      for (let w of [3, 0.9, 0.45]) {
+        c.lineWidth = w;
+        c.stroke();
+      }
+    }
+  }
+}
+let paintNear;
+function surface() {
+  const ctx = canvas(2048);
+  const saved = rand;
+  rand = prng(351);
+  mapPaint(ctx, 2048, false);
+  rand = saved;
+  minimap = canvas(1536);
+  mapPaint(minimap, 1536, true);
+  const detail = canvas(512),
+    img = detail.createImageData(512, 512);
+  for (let i = 0; i < img.data.length; i += 4) {
+    let v = clamp(128 + range(-28, 28) + range(-23, 23) + (rand() < 0.012 ? -58 : 0), 0, 255);
+    img.data.set([v, v, v, 255], i);
+  }
+  detail.putImageData(img, 0, 0);
+  for (let i = 0; i < 22; i++) {
+    let x = rand() * 512,
+      y = rand() * 512;
+    let line = [[x, y]];
+    for (let k = 0; k < 11; k++) line.push([(x += range(-3, 6)), (y += range(-1, 6))]);
+    canvasLine(detail, line, 0.6, '#28242160');
+  }
+  const tex = texture(detail, true);
+  tex.encoding = T.LinearEncoding;
+  const m = new T.MeshPhongMaterial({ map: texture(ctx), specular: 0x0c0b09, shininess: 9 });
+  m.userData.detail = tex;
+  const hi = canvas(2048),
+    center = new T.Vector2(10000, 10000),
+    near = texture(hi);
+  m.userData.near = near;
+  paintNear = (x, y) => {
+    if (max(abs(x - center.x), abs(y - center.y)) < 43) return;
+    center.set(Math.round(x / 40) * 40, Math.round(y / 40) * 40);
+    const rng = rand;
+    rand = prng(351);
+    mapPaint(hi, 2048, false, center.x, center.y, 168);
+    rand = rng;
+    near.needsUpdate = true;
+  };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.grit = { value: tex };
+    s.uniforms.sharp = { value: near };
+    s.uniforms.origin = { value: center };
+    s.fragmentShader =
+      'uniform sampler2D grit;uniform sampler2D sharp;uniform vec2 origin;\n' +
+      s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+ vec2 uvN=((vUv-.5)*1200.-origin)/168.;
+ vec3 nearColor=mapTexelToLinear(texture2D(sharp,uvN+.5)).rgb;
+ diffuseColor.rgb=mix(nearColor,diffuseColor.rgb,smoothstep(.415,.499,max(abs(uvN.x),abs(uvN.y))));
+ vec2 t=vUv*210.;float a=texture2D(grit,t).r-.5;float b=texture2D(grit,t*.18).r-.5;
+ diffuseColor.rgb*=1.+a*1.35+b*.93;`,
+      );
+  };
+  const g = new T.PlaneGeometry(1200, 1200, 300, 300);
+  g.rotateX(-PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), -p.getZ(i)));
+  // PlaneGeometry connects SW to NE.
+  g.computeVertexNormals();
+  let floorMesh = mesh(g, m, level, false);
+  floorMesh.name = 'terrain';
+}

@@ -1,0 +1,21 @@
+# Local backups, browser runtimes and generated test data
+/.factory/
+/AppData/
+/ms-playwright/
+/qa/
+/tasks/
+/_site/
+/_check.js
+/qa_slice*.txt
+/qa_bl_*.py
+/index.html.tmp
+node_modules/
+__pycache__/
+*.pyc
+*.blend[0-9]*
+.env
+.env.*
+!.env.example
+*.log
+Thumbs.db
+.DS_Store

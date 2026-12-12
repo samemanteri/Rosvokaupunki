@@ -1,0 +1,426 @@
+const SLOT = 'rosvokaupunki.v2';
+let lastQuery = 0,
+  requestId = 0,
+  job = null;
+function store(k, value) {
+  try {
+    localStorage.setItem(k, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function read(k) {
+  try {
+    return JSON.parse(localStorage.getItem(k));
+  } catch {
+    return null;
+  }
+}
+function saveGame() {
+  if (!ready || restoring) return;
+  const c = player.inCar;
+  const data = {
+    v: 2,
+    city: world.name,
+    lat: world.lat,
+    lon: world.lon,
+    x: player.x,
+    y: player.y,
+    heading: player.heading,
+    money: player.money,
+    wanted: player.wanted,
+    yaw: cam.yaw,
+    zoom: cam.dist,
+    pitch: cam.pitch,
+    car: c ? { paint: c.paint, kind: c.kind, owned: !!c.owned, ...newRideCondition() } : null,
+    door: room?.b.id ?? null,
+    market: !!room?.market,
+    storey: layoutNow()?.upper ? 2 : 1,
+    property,
+    book,
+    cooldowns: Object.fromEntries(Object.entries(cooldowns).filter(([k, t]) => t > Date.now())),
+    at: Date.now(),
+  };
+  const ok = store(SLOT, data);
+  if (ok) store('rosvo_money', player.money);
+  $('status').textContent = ok ? '✓  Tallennettu' : 'Tallennus estetty';
+  return ok;
+}
+function snapshot() {
+  return validateSave(read(SLOT));
+}
+function validateSave(s) {
+  if (
+    s?.v === 2 &&
+    [s.x, s.y, s.heading, s.money, s.wanted, s.yaw, s.zoom, s.pitch, s.lat, s.lon].every(Number.isFinite) &&
+    max(abs(s.x), abs(s.y)) <= 510 &&
+    Number.isInteger(s.wanted) &&
+    s.wanted >= 0 &&
+    s.wanted <= 5 &&
+    s.money >= 0
+  )
+    return s;
+  return null;
+}
+function disposeGroup(group) {
+  group.parent?.remove(group);
+  const used = new Set();
+  function drop(o) {
+    if (o && !used.has(o) && !o.userData?.keep) {
+      o.dispose();
+      used.add(o);
+    }
+  }
+  group.traverse((o) => {
+    if (o.isInstancedMesh) drop(o);
+    if (!o.isMesh) return;
+    drop(o.geometry);
+    for (const m of [].concat(o.material)) {
+      if (m.map !== blobTex) drop(m.map);
+      drop(m.userData.detail);
+      drop(m.userData.near);
+      drop(m);
+    }
+  });
+}
+function spawnPoint() {
+  let candidates = roads.filter((r) => r.w >= 6.5 && r.len > 13).sort((a, b) => score(a) - score(b));
+  function score(r) {
+    return hypot(r.x, r.y) - min(r.len, 55) * 0.32 + (r.name ? 0 : 45) + (r.type === 'residential' ? 0 : 5);
+  }
+  for (let r of [...candidates, ...roads]) {
+    if (hypot(r.x, r.y) > 425 || blocked(r.x, r.y, 1.3)) continue;
+    for (let sign of [1, -1]) {
+      let a = r.angle + (sign < 0 ? PI : 0);
+      let x = r.x,
+        y = r.y;
+      if ([1, 4, 7, -2, -5].some((d) => blocked(x + sin(a) * d, y + cos(a) * d, 0.55))) continue;
+      return { x, y, heading: a };
+    }
+  }
+  return { x: 0, y: 0, heading: 0 };
+}
+function populate() {
+  const near = roads
+    .filter((r) => r.len > 8 && r.w > 4.8 && hypot(r.x, r.y) < 490)
+    .sort((a, b) => dist(a, player) - dist(b, player));
+  for (let d of [3.3, 4, -3.3, -4]) {
+    const a = player.heading,
+      x = player.x + d * cos(a) + 1.2 * sin(a),
+      y = player.y - d * sin(a) + 1.2 * cos(a);
+    // Never auto-park the starter car on a construction site after a reload.
+    if (level.userData.lots.some((p) => !p.door && hypot(x - p.x, y - p.y) < 10.5)) continue;
+    if (!hull(x, y, a) && !cars.some((c) => hypot(x - c.x, y - c.y) < 5)) {
+      vehicle(x, y, a, 'parked', 0x245065);
+      break;
+    }
+  }
+  for (let r of near) {
+    if (cars.length >= 34) break;
+    if (
+      dist(r, player) < 13 ||
+      hull(r.x, r.y, r.angle) ||
+      cars.some((c) => dist(c, r) < 9) ||
+      r.type === 'pedestrian'
+    )
+      continue;
+    const c = vehicle(r.x, r.y, r.angle, 'ai');
+    c.prev = r.a;
+    c.next = r.b;
+  }
+  for (let r of near)
+    for (let k of [-1, 1]) {
+      if (peds.length >= 48) break;
+      let x = r.x + k * (r.w / 2 + 1.15) * cos(r.angle),
+        y = r.y - k * (r.w / 2 + 1.15) * sin(r.angle);
+      if (
+        footBlocked(x, y) ||
+        hypot(x - player.x, y - player.y) < 5 ||
+        peds.some((p) => hypot(p.x - x, p.y - y) < 5)
+      )
+        continue;
+      let p = spawnPed(x, y);
+      p.heading = r.angle + (k < 0 ? PI : 0);
+    }
+  syncCops();
+}
+function mount(data, s = null) {
+  closeFinder();
+  const old = {
+    level,
+    world,
+    roads,
+    edges,
+    grid,
+    groundGrid,
+    buildings,
+    doors,
+    minimap,
+    start,
+    rand,
+    paintNear,
+  };
+  level = new T.Group();
+  scene.add(level);
+  world = data;
+  rand = prng(floor(data.lat * 1e5) + floor(data.lon * 1e4));
+  try {
+    buildRelief();
+    planStreets();
+    footprints();
+    surface();
+    buildings3D();
+    scenery();
+    findDoors();
+    start = spawnPoint();
+    placeTargets();
+    placeCivic();
+    streetFronts();
+    streetExtras();
+    restoreStreetlights();
+    placeLots();
+    placeMarket(s);
+    plantParks();
+    if (blocked(start.x, start.y)) throw Error('Ei turvallista lähtöpaikkaa');
+  } catch (e) {
+    disposeGroup(level);
+    ({ level, world, roads, edges, grid, groundGrid, buildings, doors, minimap, start, rand, paintNear } =
+      old);
+    throw e;
+  }
+  if (room) {
+    roomScene.remove(player.group);
+    disposeGroup(roomScene);
+    room = roomScene = null;
+  }
+  guide = null;
+  level.add(player.group);
+  if (old.level) disposeGroup(old.level);
+  cars = [];
+  peds = [];
+  stopMotion();
+  player.inCar = null;
+  alertTime = 0;
+  lastSeen = clock;
+  Object.assign(player, start);
+  const owned =
+    s?.car?.owned && ['car', 'bike'].includes(s.car.kind) && Object.hasOwn(property.vehicles, s.car.kind);
+  if (
+    s &&
+    s.door == null &&
+    !book.jailTime &&
+    !blocked(s.x, s.y) &&
+    (!s.car || !hull(s.x, s.y, s.heading, owned && s.car.kind === 'bike'))
+  ) {
+    player.x = s.x;
+    player.y = s.y;
+    player.heading = s.heading;
+    if (s.car)
+      player.inCar = owned
+        ? ownedRide(s.car.kind, s.x, s.y, s.heading, 'player')
+        : vehicle(s.x, s.y, s.heading, 'player', validPaint(s.car.paint) ? s.car.paint : paints[0]);
+  }
+  cam.yaw = s?.yaw ?? player.heading;
+  cam.dist = clamp(s?.zoom ?? 5.25, 2.4, 11);
+  cam.pitch = clamp(s?.pitch ?? 0.195, -0.06, 0.78);
+  cam.orbit = 0;
+  cam.reach = null;
+  const door =
+    book.jailTime > 0
+      ? level.userData.civic.find((d) => d.civic === 'prison')
+      : s?.door != null && doors.find((d) => d.b.id === s.door);
+  if (!door) book.jailTime = 0;
+  if (door) {
+    player.x = door.x;
+    player.y = door.y;
+    player.heading = door.angle;
+  }
+  populate();
+  paintNear(player.x, player.y);
+  lastMap = -1;
+  $('locname').textContent = world.name;
+  $('source').textContent = world.h
+    ? 'OpenStreetMap · Mapzen-korkeusmalli · Automaattinen tallennus'
+    : 'OpenStreetMap · Laskennallinen maasto · Automaattinen tallennus';
+  ready = true;
+  if (!s && book.work) {
+    book.work = null;
+    book.streak = 0;
+  }
+  mountProgress();
+  if (door) interior(door, s);
+  else if (s) resumeDispute();
+  // Publish a fully placed character even before the first animation frame.
+  if (!player.inCar) pose(player, 0, 0);
+  else placeCar(player.inCar, 0);
+  updateCamera(0);
+  if (!world.h) store(SLOT + '.map', world);
+  saveGame();
+}
+function openMenu(dest) {
+  closeFinder();
+  if (dest && inCustody()) return lockedNotice();
+  dragging = false;
+  if (!ready) return;
+  release();
+  paused = true;
+  silence();
+  $('dialog').classList.remove('reading');
+  $('journal').hidden = true;
+  $('dialog').scrollTop = 0;
+  $('toast').hidden = true;
+  saveGame();
+  $('modal').hidden = false;
+  $('shop').hidden = true;
+  $('dest').hidden = !dest;
+  $('guide').hidden = dest;
+  $('error').textContent = '';
+  if (dest) {
+    $('place').value = '';
+    $('place').focus();
+  }
+}
+function resume() {
+  hideGallery();
+  closeComputer();
+  $('speech-form').hidden = true;
+  hidePhone();
+  disposeFitting();
+  disposeCatalogue();
+  job?.abort();
+  job = null;
+  requestId++;
+  $('go').disabled = false;
+  $('modal').hidden = true;
+  $('dialog').classList.remove('reading');
+  $('journal').hidden = true;
+  $('shop').hidden = true;
+  document.activeElement?.blur();
+  paused = false;
+  lastMap = -1;
+  release();
+}
+function onlineMap(d, name, lat, lon) {
+  const coords = new Map(),
+    streets = [],
+    houses = [],
+    trees = [],
+    water = [];
+  for (let e of d.elements)
+    if (e.type === 'node') {
+      let p = [(e.lon - lon) * 111320 * cos(lat * toRad), (e.lat - lat) * 111320];
+      coords.set(e.id, p);
+      if (e.tags?.natural === 'tree') trees.push(p);
+    }
+  for (let e of d.elements) {
+    if (e.type !== 'way' || !e.tags) continue;
+    let g = e.nodes.map((id) => coords.get(id)).filter(Boolean);
+    if (g.length < 2) continue;
+    let t = e.tags;
+    if (t.building && g.length > 3 && g[0] === g.at(-1))
+      houses.push([e.id, t['building:levels'] || '', g.slice(0, -1)]);
+    else if (
+      t.highway &&
+      /^(residential|service|trunk|primary|secondary|living_street|pedestrian|unclassified|tertiary)$/.test(
+        t.highway,
+      ) &&
+      t.area !== 'yes' &&
+      t.tunnel !== 'yes'
+    )
+      streets.push([t.highway, t.name || '', g]);
+    else if (t.natural === 'water') water.push(g);
+  }
+  if (!streets.length) throw Error('Täältä ei löytynyt katuja. Kokeile keskustan osoitetta.');
+  return { name, lat, lon, streets, houses, trees, water, shops: readShopSigns(d.elements, coords) };
+}
+async function loadArea(lat, lon, name, signal) {
+  let y = 506 / 111320,
+    x = y / cos(lat * toRad);
+  let box = [lon - x, lat - y, lon + x, lat + y].map((n) => n.toFixed(6)).join(',');
+  const res = await fetch('https://api.openstreetmap.org/api/0.6/map.json?bbox=' + box, { signal });
+  if (!res.ok) throw Error('Kartta ei latautunut. Kokeile toista aluetta.');
+  return onlineMap(await res.json(), name, lat, lon);
+}
+async function travel(q, coords = null) {
+  if (!permitTravel()) return;
+  const id = ++requestId;
+  job?.abort();
+  job = new AbortController();
+  const active = job,
+    signal = job.signal,
+    t = setTimeout(() => active.abort(), 18000);
+  $('go').disabled = true;
+  $('error').textContent = 'Valmistellaan matkaa…';
+  try {
+    let data = !coords && presets.find((m) => m.name.toLowerCase() === q.trim().toLowerCase());
+    if (!data) {
+      if (!coords) {
+        if (Date.now() - lastQuery < 1200) throw Error('Odota hetki ennen seuraavaa hakua.');
+        lastQuery = Date.now();
+        const r = await fetch(
+          'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(q),
+          { signal },
+        );
+        if (!r.ok) throw Error('Paikkahaku ei vastaa. Valitse valmis kaupunki.');
+        const p = (await r.json())[0];
+        if (!p) throw Error('Paikkaa ei löytynyt. Tarkista nimi.');
+        coords = [Number(p.lat), Number(p.lon)];
+        q = p.display_name
+          .split(',')
+          .slice(0, 2)
+          .map((s) => s.trim())
+          .join(', ');
+      }
+      data = await loadArea(...coords, q, signal);
+    }
+    if (id !== requestId) return;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (id !== requestId) return;
+    mount(data);
+    resume();
+    toast('Saavuit kaupunkiin  ·  ' + data.name);
+  } catch (e) {
+    if (id === requestId)
+      $('error').textContent = signal.aborted
+        ? 'Haku aikakatkaistiin. Nykyinen peli säilyi.'
+        : e instanceof TypeError
+          ? 'Verkkohaku epäonnistui. Valitse valmis kaupunki.'
+          : e.message;
+  } finally {
+    clearTimeout(t);
+    if (id === requestId) $('go').disabled = false;
+  }
+}
+for (const m of presets) {
+  let b = document.createElement('button');
+  b.textContent = m.name;
+  b.onclick = () => travel(m.name);
+  $('cities').append(b);
+}
+$('search').onsubmit = (e) => {
+  e.preventDefault();
+  let q = $('place').value.trim();
+  if (q) travel(q);
+};
+$('travel').onclick = () => openMenu(true);
+$('help').onclick = () => openMenu(false);
+$('close').onclick = resume;
+$('home').onclick = () => {
+  if (!permitTravel()) return;
+  mount(world);
+  resume();
+};
+$('save').onclick = () => {
+  const ok = saveGame();
+  resume();
+  toast(ok ? 'Peli tallennettu' : 'Tallennus estetty');
+};
+addEventListener('pagehide', saveGame);
+addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    release();
+    player.robbing = null;
+    saveGame();
+  }
+});

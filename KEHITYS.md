@@ -1,0 +1,276 @@
+# Rosvokaupunki • Kultainen tunti
+
+Avaa projektin index.html tai toimitettu Rosvokaupunki.html työpöytäselaimessa. Paketti sisältää Three.js:n, mallit ja kahdeksan kaupunkia. Suositus on Chromium-pohjainen selain, jossa WebGL ja laitteistokiihdytys toimivat.
+
+## Ajoneuvot, puhelin ja radio
+
+- Pidä vauhdissa Shift pohjassa ja käännä A- tai D-näppäimellä. Kevennä ohjausta ja vapauta Shift, niin pito palautuu. S jarruttaa ja peruuttaa. Välilyönti käyttää käsijarrua. Jarrutuksesta ja luistosta jää kumia kadulle. Jäljet säilyvät nykyisessä kaupungissa, kunnes vanhimmat korvataan. Matkustus ja uudelleenlataus tyhjentävät ne.
+- Autot ja moottoripyörät pysyvät ajokuntoisina myös kovissa kolareissa. Vanha rikkoutunut ajoneuvo palautuu ehjänä. Törmäys hidastaa tai kimmauttaa, driftatessa näkyy rengassavua.
+- Paina U ja valitse **Musiikki**. Valitse kanava ja paina kappaleen nimeä. Nuolilla vaihdat kappaletta, sydämellä tallennat suosikin. Valitse rajaukseksi Pelissä, Laulu, Soitinmusiikki tai Suosikit. Palaa peliin U:lla tai Escillä. Toisto jatkuu taustalla. Näppäimet 8 ja 9 vaihtavat kappaletta ja 0 keskeyttää tai jatkaa. Äänenvoimakkuus säädetään soittimessa.
+- Pidä music-kansio HTML-pelin vieressä. Peli sisältää 26 paikallista kappaletta kymmenellä kanavalla. 24 muuta voi avata painamalla nimeä ja sitten Kuuntele Sunossa. Jos sinulla on kappale tiedostona, valitse se ja käytä Tuo tiedosto -painiketta. Selain tallentaa sen paikallisesti, jos tilaa riittää. Tuotu tiedosto saa olla enintään 40 Mt. Radio.html näyttää molemmat Suno-versiot kaikista 50 kappaleesta. Peli ei lataa lisää Suno-kappaleita automaattisesti.
+- **Mun Tube → Muiden kuvat** näyttää 12 hahmon kuvapäivitykset. Kuvia on alussa 12. Uusi kuva ilmestyy 60 aktiivisen pelisekunnin välein, kunnes 24 eri kuvaa on julkaistu. Voit avata kuvan, tykätä ja siirtyä tekijän chattiin. Omat kuvat säilyvät erillisessä Galleriassa.
+- **Mun Tube → Chatti** toimii ilman striimiä. Kokeile ”Onko kiva päivä?”, ”Pete, laita kuva”, ”Laittakaa kuvia” ja ”Sanokaa 67”. Kun uusia kuvia ei enää ole, hahmot jakavat aiempia kuvia. Pelihahmot vastaavat paikallisesti. Chattia ei lähetetä verkkoon eikä säilytetä uudelleenlatauksessa. Tykkäykset ja kuvien järjestys tallentuvat.
+
+### U → Uudet 15
+
+Avaa puhelin U-näppäimellä. Valitse **Uudet 15** yläreunan oikeasta reunasta. Sovelluksen **‹ Koti** palauttaa samalle sivulle. Tallenna peli ja käytä samaa selainta sekä samaa pelitiedoston sijaintia, jotta löydät tallennuksesi jatkossakin.
+
+| Sovellus | Kokeile tätä |
+| --- | --- |
+| Luontokirja | Hae sanalla ”kivi”, käy puistossa ja kävele kohteen lähelle. Paina Kirjaa. Löydöt säilyvät kaupunkia vaihtaessa. Tavoitteena on löytää 100 erilaista kohdetta. |
+| Bussi | Valitse vapaa pysäkki. Pikamatka maksaa 3 pelieuroa. Lähde ulkoa jalan, kun sinulla ei ole työtä, etsintää tai riitaa kesken. |
+| Striimitulot | Laske palkka kohteiden ja studion tason perusteella. Näet myös kymmenen viimeisintä tilitystä tippeineen. Tulot kertyvät tämän päivityksen ensimmäisestä maksetusta lähetyksestä lähtien. |
+| Studiot | Tarkista kotien varusteet, laske rakentamisen hinta, palaa kotiin tai aloita lähetys oman studion työpisteellä. |
+| Talovertailu | Suodata 60 talomallia kerrosluvun mukaan ja merkitse suosikkisi hinta Säästöpossuun. Tontti ostetaan erikseen. |
+| Keittiö | Yhdistä kaksi Lähikaupan tuotetta reseptiksi. Saat molemmat edut 90 pelisekunniksi. |
+| Kuvauslista | Valitse kahdeksasta nähtävyydestä omat kohteesi. Kuvaa niitä striimissä, kunnes saat kohdelisän ja listaan tulee kuittaus. |
+| Biittikone | Napauta ruutuja neljällä soitinrivillä, valitse tempo ja paina Soita. Rytmi tallentuu ja soitto loppuu sovelluksesta poistuessa. |
+| Pikselit | Piirrä kahdeksalla värillä 10 × 10 ruudukkoon. Voit perua viimeisen vedon tai tyhjentää piirroksen. |
+| Liukupeli | Siirrä tyhjän ruudun vieressä olevia laattoja, kunnes numerot ovat järjestyksessä. |
+| Värisarja | Katso välähdyksiä ja napauta värejä samassa järjestyksessä. Sarja pitenee joka kierroksella. |
+| Maavisa | Tunnista maat kahdeksasta pelin nähtävyyskuvasta. |
+| Reaktio | Odota vihreää ja paina heti. Näet tuloksen millisekunteina. |
+| Taustat | Valitse puhelimen viidestä väriteemasta suosikkisi. |
+| Arvonta | Kirjoita enintään 16 omaa vaihtoehtoa ja arvo niistä yksi. Lista tallentuu seuraavaa kertaa varten. |
+
+### U → Lisää sovelluksia
+
+| Sovellus | Toiminto |
+| --- | --- |
+| Sää | Valitse pouta, sade, sumu tai vaihtuva sää. Sade vähentää pitoa. |
+| Kello | Valitse vuorokaudenaika tai pysäytä pelikello. |
+| Sekuntikello | Mittaa aikaa myös puhelimen ollessa kiinni ja ota väliaikoja. |
+| Kompassi | Tarkista ilmansuunta, merkitse paikka ja opasta takaisin. |
+| Liikkeet | Etsi nimellä lähistön näyteikkunoita ja käynnistä opastus. |
+| Passi | Katso käydyt kaupungit ja merkit. Valitse seuraava matkakohde. |
+| Säästöpossu | Aseta säästötavoite ja seuraa lompakon ja kassakaapin yhteissummaa. |
+| Muistilista | Lisää, kuittaa ja poista omia tehtäviä. |
+| Lenkki | Seuraa 1, 3 tai 5 kilometrin matkaa jalan. |
+| Ajotilastot | Nollaa matkamittari ja seuraa ajomatkaa sekä luistoja. |
+| Asut | Tallenna kolme asua tai vaihda niiden välillä. |
+| Kaverit | Avaa kahdenkeskinen keskustelu yhden hahmon kanssa. |
+| Nopat | Heitä yhdestä kolmeen noppaa ja katso yhteissumma. |
+| Ristinolla | Pelaa Peteä vastaan. Voitot tallentuvat. |
+
+## Lähikauppa
+
+Avaa **U → Lisää sovelluksia → Liikkeet → Mene ovelle**. Sama pikamatka löytyy puhelimen Palveluista. Pikamatka toimii ulkona jalan, kun sinulla ei ole työtä tai etsintää meneillään. Kartalla kauppa on merkitty L-kirjaimella. Paina ovella F, kävele kassalle ja paina T. Vihreän merkin alta pääset takaisin ulos F:llä.
+
+Myös **K → Lähikauppa** avaa ostoskorin ja repun. Valitse tuotteet plus- ja miinuspainikkeilla. Maksu vähennetään pelirahasta vasta, kun painat Maksa. Sulkeminen peruu maksamattoman korin. Ostetut tuotteet säilyvät repussa ja niitä voi käyttää samasta valikosta. Omena ja patonki nopeuttavat kävelyä, banaani ja korvapuusti juoksua, maito ja marjamehu lisäävät hyppyvoimaa. Vaikutus vähenee vain pelin käydessä.
+
+## Ohjaus
+
+| Näppäin | Mitä tapahtuu |
+| --- | --- |
+| W A S D tai nuolet | Liiku kameran suunnan mukaan tai aja. S jarruttaa ja peruuttaa. |
+| Shift tai Caps Lock | Juokse pitäen Shiftiä pohjassa tai vaihda jatkuva juoksu päälle ja pois |
+| Q | Automaattikävely. Q tai oma eteen- tai taaksepäin liike pysäyttää sen. |
+| J | Avaa tai sulje päiväkirja. Työt, kartta, ura, omat, asetukset ja tallennus. |
+| N | Koko keskustan kartta, palvelut ja reitti. Kartan päällä rulla vaihtaa mittakaavaa. |
+| G | Avaa tai sulje pelikamera. Myös Esc sulkee etsimen. |
+| P | Ota kuva Galleriaan etsimessä tai suoraan pelatessa |
+| T | Kerää pussi katutalkoissa. Poliisiasemalla voit antautua, jos sinua etsitään. |
+| 1 kadulla | Aloita sanallinen riita lähellä olevan ohikulkijan kanssa |
+| V tai 7 riidan aikana | Sovi riita tai ilmoita siitä pelin poliisille |
+| 4 ja 5 | Pyydä rahaa tai ota yhteiskuva lähellä olevan fanin kanssa |
+| 6 | Aloita tai jatka lähetystä oman striimaamon työpisteellä |
+| 1, 2, 3 | Valitse koulussa vastaus taulun laskuun |
+| L, V ja F ajoneuvossa | Kytke nopeudenrajoitin, kytke ajovalot ja soita äänimerkki |
+| C ja X | Vaihda kameraetäisyyttä ja keskitä kamera |
+| U | Pelipuhelin, jossa on myös Galleria, Mun Tube ja Pelit |
+| V jalan | Aloita keskustelu läheisen ohikulkijan kanssa |
+| Enter | Kirjoita oma puhekupla ja lähetä Enterillä. Esc peruu. |
+| O | Avaa oman kodin tietokone sen vieressä |
+| Y | Avaa hahmon muokkaus ja 3D-esikatselu |
+| I | Näytä tai piilota kuvitteellinen pulssipistooli jalan. Valinta tallentuu. Pulssi toimii vain pelin ilmapartioon ja malli näkyy pulssin aikana automaattisesti jalan. |
+| Z | Pidä painettuna ilmapartion aikana. Neljä pelipulssia pakottaa helikopterin laskeutumaan. |
+| Välilyönti | Hyppää jalan tai käytä auton käsijarrua |
+| E | Nouse autoon tai moottoripyörän kyytiin. Pysähdy ja poistu samalla näppäimellä. |
+| B | Osoita vuorotellen lähimpään pankkiin, automaatille tai tavalliseen taloon. Neljäs painallus lopettaa opastuksen. |
+| K | Avaa kauppa. Osta tontti, rakenna talo, hanki sorkkarauta, matkusta kotiin tai hanki, kutsu ja maalaa ajoneuvo. |
+| F | Mene sisään kartan mintunvihreästä pisteestä. Poistu vihreän merkin alta. |
+| R | Ryöstä näytössä näkyvä kohde tai etsi saalista talosta. Liike tai hyppy keskeyttää toiminnon. |
+| M | Valitse kaupunki tai hae osoitetta. Matka jatkuu uudessa kaupungissa jalan. |
+| Hiiren veto ja rulla | Käännä kameraa ja säädä etäisyyttä |
+| H | Piilota pelinäyttö tai palauta se |
+| Esc tai kysymysmerkki | Tauko, tallennus, paluu keskustaan ja ohjeet |
+
+## Puhekuplat ja minipelit
+
+Jalan voit tervehtiä ohikulkijaa painamalla **V**. Lähellä oleva ohikulkija pysähtyy juttelemaan. Paina **Enter**, kirjoita enintään 100 merkkiä ja paina uudestaan **Enter**. Teksti näkyy oman hahmosi yllä. Keskustelut toimivat paikallisesti ja vastaukset käyttävät valmiita suomenkielisiä repliikkejä. Kirjoitettua puhetta ei tallenneta.
+
+**U → Pelit** avaa puhelimen pelihyllyn. Omassa kodissa mene tietokoneen viereen ja paina **O**. Kaksikerroksisissa taloissa kone on yläkerran työpöydällä, yksikerroksisissa sisäänkäynnin vasemmalla puolella ja valmiina ostetussa asunnossa olohuoneen pöydällä.
+
+- Kattoloikassa aloita napauttamalla kuvaa tai välilyönnillä. Paina uudelleen vähän ennen reunaa. Piste tulee jokaisesta uudesta katosta, jolle laskeudut.
+- Muistipareissa käännä kaksi korttia kerrallaan. Etsi kuusi paria mahdollisimman vähillä yrityksillä.
+- Valoruudukossa painallus vaihtaa valitun ruudun ja sen vaaka- ja pystynaapurit. Sytytä kaikki 25 valoa.
+
+Kaupunki on tauolla minipelin ajan. Ennätykset tallentuvat pelitallennukseen ja näkyvät kummallakin laitteella. Kierros päättyy, kun poistut pelistä. Minipelit eivät kuluta pelirahaa.
+
+## Pelipuhelin
+
+Paina **U** tai napsauta yläpalkin puhelinkuvaketta. Aika pysähtyy. Poistu U- tai Esc-näppäimellä. Kun kirjoitat muistioon, käytä Sulje-painiketta tai Esc-näppäintä. Puhelimen kautta avatuista pelivalikoista voi palata puhelimeen vasemman yläkulman painikkeella.
+
+- Kartta, Matkusta ja Työt avaavat kartan, matkakohteet ja työnhaun. Kamera avaa saman etsimen kuin G. Ota kuva painamalla laukaisinta tai P-näppäintä. Avaa kuvat Galleriasta. Pääset omalle kuvakanavalle valitsemalla puhelimen ylälaidasta Mun Tube.
+- Kauppa, Kodit, Tontit ja Talli auttavat ostamaan, palaamaan kotiin, rakentamaan ja kutsumaan oman ajoneuvon viereen.
+- Hahmo avaa sovituskopin. Lompakko näyttää rahat ja ostotavoitteen. Omassa kodissa voit siirtää 50 € kerrallaan kassakaappiin ja takaisin. Muistioon voi kirjoittaa oman listan ja lisätä sijainnin. Laskimella voi tarkistaa hinnat ennen ostamista.
+- Palvelut näyttää etäisyyden neljälle palveluovelle. Voit siirtyä ovelle vapaana jalan ulkona. Ura, Asetukset ja Tallennus avaavat vastaavat päiväkirjan sivut.
+
+## Osta tontti ja rakenna koti
+
+1. Siirry ulos jalan ja avaa **K → Selaa tontteja ja taloja**. Kussakin kahdeksassa kaupungissa on kolme kuvitteellista tonttia. Ne maksavat 120, 180 ja 240 pelieuroa. Voit käydä tontilla ennen ostoa. Viimeistele työ ja odota etsinnän päättymistä ennen kaupantekoa.
+2. Valitse tontti ja paina **Osta tontti**. Tyhjä tontti säilyy omistuksessasi. Palaa samaan kaupunkiin ja avaa tonttikauppa, kun haluat jatkaa.
+3. Valitse talosarja ja yksi kuudesta pohjasta. Käännä esikatselukuvaa hiirellä tai nuolilla. Talot maksavat 240–1 450 €. Esimerkiksi ensimmäinen tontti ja Aitta Puro maksavat yhteensä 360 €. Aloitussaldon lisäksi riittää yksi J-valikon Kaupunkikierros, jos et ole käyttänyt rahaa muuhun.
+4. Paina **Rakenna** ja **Vahvista rakentaminen**. Vahvistuksen voi perua ennen maksua. Valinta on pysyvä. Yhdelle tontille voi rakentaa yhden talon. Jos pihalla on ajoneuvo tai jalankulkija, käy tarkistamassa tilanne. Oman auton voit kutsua muualle.
+5. Pelaaja saapuu oman ulko-oven eteen. Käytä **F** sisään ja ulos. K-valikosta pääset pihalle tai suoraan kotiin. J → Omat antaa nimetä kodin, vaihtaa sisustussävyä ja käyttää kassakaappia. Tavallisen vanhan talon voi edelleen ostaa sen sisältä.
+
+Talokirjan 60 mallissa vaihtuvat rungon koko, katto, kerrosluku, ikkunat ja ulko-osat. Pinta-ala on laskettu ulkomitoista kaikilta kerroksilta. Sisätila noudattaa ulkoseinien mittoja. Talot ja tontit ovat pelin luomia.
+
+**Yläkertaan** pääset valitsemalla pohjaksi Koivun, Lehdon tai Hovin. Näissä 30 mallissa on kaksi kerrosta. Etsi sisäänkäynnin vasemmalta puolelta portaat. Sisäkartalla ne näkyvät kullanvärisinä. Kävele alimmalta askelmalta kohti takaseinää tavallisilla liikkumisnäppäimillä. Käänny ylhäällä oikealle makuuhuoneeseen ja työpisteelle. Palaa samaa reittiä alas. Ulko-ovi toimii alakerrassa. Peli tallentaa myös kerroksen ja paikan portaissa. Puro, Niitty ja Ranta ovat yksikerroksisia koteja.
+
+## Muokkaa omaa hahmoa
+
+Paina **Y** tai avaa **J → Omat → Muokkaa hahmoa**. Anna hahmolle nimi. Valitse lippis tai jokin neljästä hiustyylistä. Vaihda ihon, hiusten, lippiksen, takin, housujen, kenkien ja repun väriä valmiista sävyistä tai napsauta rivin viimeistä väriruutua. Reppu ja aurinkolasit saa myös pois päältä.
+
+Käännä hahmoa vetämällä kuvaa tai nuolipainikkeilla. **Kasvot** vaihtaa lähikuvaan. **Tallenna hahmo** ottaa valinnat käyttöön maksutta. **Peruuta** tai Esc hylkää kokeilun. **Palauta alkuperäinen** näyttää oletusasun, jonka voit tallentaa. Nimi näkyy päiväkirjan yläreunassa. Moottoripyörällä näkyy sama asu ja ajokypärä.
+
+## Uimahalli, koulu, poliisiasema ja vankila
+
+Kun olet ulkona jalan ilman etsintää tai työtä, paina **N**, valitse kartan alta rakennuksen nimi ja paina **Mene ovelle**. Paina sitten **F**. Voit myös valita **Opasta** ja kulkea itse. Palvelut-suodatin näyttää kohteet kartalla. Palaa sisätilassa ovelle, jonka yllä palaa vihreä valo, ja poistu painamalla F.
+
+- **Uimahalli** — Kävele altaaseen ja ui liikenäppäimillä. Nouse vedestä uimalla reunalle.
+- **Koulu** — Vastaa taulun tehtävään näppäimistön ylärivin numerolla 1, 2 tai 3. Oikea vastaus tuo seuraavan tehtävän. Ratkaistujen tehtävien määrä tallentuu.
+- **Poliisiasema** — Näet etsintätilanteesi. Jos olet etsitty, **T** päättää takaa-ajon vapaaehtoisesti. Samat seuraukset pätevät kiinniottoon ja antautumiseen.
+- **Vankila** — Tavallisena vierailijana voit poistua vapaasti. Kiinni jäädessä 1–3 tähdellä maksat 30 % käteisestä. Neljällä tähdellä saat lisäksi 20 pelisekunnin tuomion, viidellä 30 sekuntia. Tähtien lisääntyminen yksinään ei vie vankilaan. Tuomion aikana voit liikkua sellissä. Tauko pysäyttää kellon, ja tallennuksesta jatkettaessa jäljellä oleva aika säilyy. Pääset ulos automaattisesti. Keskeneräinen työ katkeaa vankeuteen. Omistamasi ajoneuvon saat takaisin K-valikon kautta.
+
+## Kadulla
+
+Katuvalot voivat kaatua, kun törmäät niihin ajoneuvolla vähintään noin 18 km/h nopeudella. Hiljaisessa vauhdissa tolppa pysyy pystyssä. Kaatunut valaisin sammuu ja paikka vapautuu. Tieto säilyy tallennuksessa kaupungin mukaan. Tarkkuusajossa myös valotolppaan osuminen lasketaan törmäykseksi.
+
+Katutason ikkunat ja sokkelit porrastuvat rinteen mukaan. Osa kylteistä käyttää OpenStreetMapin liiketietoja. Nimet on sovitettu rakennusten ikkunoihin, eikä aineisto takaa liikkeiden nykyistä sijaintia tai aukioloa. Liikkeiden esillepanot, muut kyltit, pysäkkien reitit, palvelurakennukset, pankit ja automaatit ovat pelin kuvitusta. Pysäkeiltä ei kulje bussia. Sisään pääsee ovesta, kun ruudulla näkyy F-kehote.
+
+## Puistot ja 100 uutta yksityiskohtaa
+
+Avaa **U → Palvelut → Selaa puistoja**. Valitse **Käy puistossa**, kun olet ulkona jalan, vapaana töistä, riidasta ja etsinnästä. **Opasta** näyttää suunnan ja etäisyyden. Kävele esineen lähelle nähdäksesi sen nimen. Voit avata kameran G:llä ja kuvata P:llä.
+
+Kaikissa kahdeksassa valmiissa kaupungissa on Kivikkopolku, Metsänpohja, Kukkaniitty, Arboretum, Kosteikko, Siirtolapuutarha, Retkipaikka, Leikkipuisto, Puistopiha ja Veistospolku. Jokaisessa on 10 erilaista mallia. Voit löytää niitä myös muualta kadunvarsilta. Puistot on sommiteltu peliä varten, ja esineet sekä leikkivälineet ovat katseltavia 3D-malleja. Uusien osoitehakujen alueella puistojen määrä riippuu vapaasta tilasta.
+
+## Riita ja sovinto
+
+Kun seisot ohikulkijan vieressä, voit aloittaa sanallisen riidan painamalla **1**. Sinulla on 10 sekuntia peliaikaa reagoida.
+
+- **V** sopii riidan, kun olette vielä puhe-etäisyydellä.
+- **7** ilmoittaa riidasta pelin poliisille. Voit myös avata **U → Palvelut** ja valita siellä sovinnon tai ilmoituksen. Peliaika pysähtyy puhelimen käytön ajaksi.
+- Jos poistut paikalta tai aika loppuu, toinen osapuoli tekee ilmoituksen. Aloitit riidan, joten saat ilmoituksesta yhden etsintätähden myös silloin, kun ilmoitat itse. Sovinto ei lisää tähtiä.
+- Näet viimeksi käsitellyn riidan puhelimen Palveluissa. Päiväkirjaan jäävät sovittujen ja ilmoitettujen riitojen lukumäärät. Kaikki tapahtuu pelin sisällä.
+
+## Fanit, yhteiskuvat ja lahjat
+
+1. Avaa **U → Mun Tube → Fanit** jalan ulkona ilman etsintää. Kutsu Sini tai Roni tapaamiseen. Jokainen loppuun tehty striimi tuo kaksi uutta fania, kunnes kaikki 12 ovat mukana. He odottavat hetken vieressä ja jatkavat sitten matkaa. Voit kutsua saman fanin uudelleen.
+2. **5** ottaa yhteiskuvan lähimmän fanin kanssa. Kuvat löytyvät **U → Galleria → Fanikuvat** tai **Mun Tube → Fanit → Fanikuvat**. Avaa kuva ja julkaise se halutessasi pelin Mun Tubessa. Fani kommentoi kuvaa.
+3. **4** pyytää lähellä olevalta fanilta 15–30 € tai muulta ohikulkijalta 3–10 €. Uusi lahja onnistuu aikaisintaan 20 sekunnin kuluttua, samalta henkilöltä kolmen minuutin kuluttua.
+4. Striimissä ensimmäinen katsoja antaa 10 € tipin 15 sekunnin kohdalla. Seuraavat tipit tulevat minuutin välein, enintään 12 tippiä ja 175 € lähetystä kohti. Tipit näkyvät chatissa ja sisältyvät loppupalkkaan. **J → Ura** näyttää fanien määrän, yhteiskuvat, lahjat ja maksetut tipit.
+
+## Rakenna striimaamo
+
+1. Mene ostamaasi asuntoon tai omalle tontille rakentamaasi taloon. Valitse **K → Striimaamo**. Studio kuuluu tähän kotiin.
+2. Rakenna kamera ja mikrofoni 100 eurolla. Valaistus maksaa 160 € ja akustiikka sekä lähetysohjaimet 240 € lisää. Kaikki kolme vaihetta maksavat yhteensä 500 pelieuroa. Valitse valaistuksen väriksi minttu, roosa, taivas tai kulta.
+3. Mene tietokoneelle ja paina **6**. Kaksikerroksisessa talossa kone on ylhäällä. Myös **O → Striimaa** toimii. Kotikoneen kolme peliä ovat edelleen käytettävissä.
+4. Pidä omakuva päällä koneen vieressä viisi sekuntia. Saat tason mukaan 40, 80 tai 120 € lisän. Paras ansaittu lisä maksetaan kerran lähetystä kohti, kun lopetat vähintään 30 sekunnin lähetyksen. Voit samassa lähetyksessä näyttää nähtävyyksiä ja saada tippejä.
+
+## Pelikamera ja striimaaminen
+
+**G** avaa pelikameran. Jalan näet kadun hahmon silmin. Ajoneuvossa kuvaat sen ulkopuolelta. Suuntaa kameraa hiirtä vetämällä ja säädä suurennus hiiren rullalla tai plus- ja miinuspainikkeilla. Suurennusluvusta pääset takaisin 1×-näkymään. **P** tai valkoinen laukaisin ottaa kuvan. **G** tai **Esc** sulkee kameran.
+
+**V** tai **Käännä** kääntää kameran jalan oman pelihahmon kasvoihin. Käännä takaisin samalla painikkeella. Voit vaihtaa näkymää myös kesken lähetyksen.
+
+### Kuvausmatkat ja lisäpalkka
+
+1. Avaa **G → Nähtävyydet** tai **M → Nähtävyydet**. Voit myös valita puhelimesta **Matkusta**. Ole jalan ilman etsintää. Kuvata voi myös sisältä käsin. Päätä muu työ ennen kuvausmatkaa.
+2. Valitse kuva ja paina **Striimaa**. Jos lähetys on jo käynnissä, se jatkuu automaattisesti. Kohteet ovat erillisiä 3D-näkymiä. Hahmo jää omaan kaupunkiinsa ja kaupungin aika pysähtyy kuvauksen ajaksi.
+3. Pidä kohde kuvassa, kunnes kolmen sekunnin mittari täyttyy. Katsoja kommentoi maisemaa ja saat **120 € lisää**. Sama kohde palkitaan kerran lähetyksessä. Pelkkä valokuva tai valikon selaaminen ei kerrytä palkkaa.
+4. Suuntaa kameraa vetämällä, nuolilla tai WASD-näppäimillä. Rulla säätää zoomia. **C** tai **Keskitä** palauttaa rajauksen. **P** tallentaa maiseman galleriaan, josta voit jakaa sen pelin Mun Tubeen.
+5. Paina **N** tai **Nähtävyydet** vaihtaaksesi kohdetta. Valikko pysäyttää lähetysajan ja sulkee mikrofonin. **Palaa** jatkaa kotikaupungin kameralla. **G** sulkee kameran. Ansaitut lisät säilyvät myös tallennuksessa.
+6. Valitse **Lopeta striimi** vähintään 30 lähetyssekunnin jälkeen. Kahdella eri kohteella saat 480 € ja kaikilla kahdeksalla 1 200 € ennen tippejä, mahdollista studiolisää ja putkibonusta. Alle 30 sekunnin lähetyksestä ei makseta myöskään kohdelisiä.
+
+### Kuvat ja Mun Tube
+
+1. Avaa **U → Galleria** tai kameran Galleria-painike. P ja laukaisin lisäävät kuvan galleriaan. Vain erikseen valittu **Lataa PNG** tekee tiedoston.
+2. Avaa puhelimesta **Mun Tube → Lisää kuva**, valitse galleriakuva, paina **Julkaise Mun Tubessa**, kirjoita kuvateksti ja vahvista julkaisu. Kanava ja kommentit ovat osa peliä. Julkaisu ei lähde verkkoon.
+3. Voit muokata kuvatekstiä ja poistaa julkaisun kanavalta. Alkuperäinen säilyy galleriassa. Jos poistat itse kuvan galleriasta, myös sen julkaisu poistuu vahvistuksen jälkeen.
+
+Kuvat ja kanava jäävät tämän selaimen IndexedDB-tietokantaan. Ne eivät sisälly pelitallennuksen vientiin. Ota tärkeistä kuvista kopiot ennen selaintietojen poistamista. Jos tallennus on estetty, istuntokuvat säilyvät vain sivun sulkemiseen tai lataamiseen asti.
+
+### Lähetä omalta paikalta
+
+1. Valitse **G → Striimaa** tai **J → Työt → Striimaaminen → Aloita**. Voit olla myös sisällä. Et tarvitse rasteja. Lähetys kestää enintään tunnin aktiivista aikaa.
+2. Paina halutessasi **Avaa mikki** ja hyväksy selaimen mikrofonilupa. Äänitaso näkyy mittarissa ja herättää reaktioita katsojissa. Äänen sisältöä ei tulkita, tallenneta eikä lähetetä. **Sulje mikki** lopettaa mikrofonin käytön. Pelin näkymä tulee pelistä, ei laitteen kamerasta.
+3. **Enter** avaa chatin ja lähettää viestin. Kokeile vaikka kysyä ”Kuka olet, Sini?” tai jutella Ronin kanssa moottoripyöristä. Kirjoita **sanokaa 67**, niin kaikki 12 katsojahahmoa kirjoittavat 67. Kysy ”onko kiva päivä” tai puhuttele nimellä ”Pete, miten koulussa meni?”. Voit vaihtaa numeron omaksi sanaksi tai lauseeksi. Tekstiviestit toimivat myös ilman mikrofonia.
+4. **G** sulkee kameran, katkaisee mikin ja pysäyttää lähetysajan. **G** jatkaa ilman mikrofonia. Kesken jäänyt aika säilyy pelitallennuksessa.
+5. Valitse **Lopeta striimi** vähintään 30 sekunnin jälkeen. Saat 240 pelieuroa, tipit, mahdolliset nähtävyys- ja studiolisät sekä 70 kokemuspistettä. Tunnin kohdalla peli päättää lähetyksen automaattisesti. Aikaisempi lopetus ennen 30 sekuntia tai työn keskeytys päiväkirjasta päättää työn palkatta. Katso tulokset kohdasta **J → Ura**.
+
+## Aloita keikalla
+
+Avaa ulkona **J → Työt → Pakettivuoro → Aloita**. Seuraa pienoiskartan nuolta ja mintunvihreää T-merkkiä. Mene jalan ensin noutopaikalle, sitten toimituspaikalle. Kumpikin rasti kuittautuu itsestään. Ansaitset 115 € ja kokemuspisteitä. Käy lopuksi kohdassa **J → Ura** lunastamassa ensimmäisen työn palkinto. Peli simuloi ajan kulumista vain pelatessa. Tauko, päiväkirja ja kauppa pysäyttävät myös keikan kellon.
+
+| Työ | Ehto | Palkka |
+| --- | --- | --- |
+| Pakettivuoro | Kaksi paikkaa jalan | 115 € |
+| Pikalähetti | Kaksi paikkaa 120 sekunnissa | 195 € |
+| Taksivuoro | Pysäytä henkilöauto lähtö- ja päätepisteessä | 230 € |
+| Korttelilenkki | Juokse kolmelle rastille | 130 € |
+| Kahdella pyörällä | Kolme rastia moottoripyörällä | 245 € |
+| Tarkkuusajo | Kolme rastia autolla ilman törmäystä | 290 € |
+| Kaupunkikuva | Ota kuva P-näppäimellä kuvauspaikalla. | 85 € |
+| Striimaaminen | Striimaa missä vain vähintään 30 s. Päätä itse tai jatka tuntiin asti. | 240 € + tipit + 120 € / eri nähtävyys + enintään 120 € studiosta |
+| Katutalkoot | Paina T pussin luona kolmessa paikassa jalan | 155 € |
+| Yövuoro | Aloita klo 21–05 pelin aikaa. Kaksi postilaatikkoa. | 210 € |
+| Kaupunkikierros | Neljä kohdetta, vapaa kulkutapa | 265 € |
+
+Joka kolmas onnistuminen putkeen tuo 90 € lisää. Keskeyttäminen ja aikarajan ylitys katkaisevat putken. Keskeneräinen työ jatkuu uudelleenlatauksen jälkeen. Kaupungin vaihto, kotimatka ja paluu keskustaan keskeyttävät työn vahvistuksen jälkeen. **J → Työt → Jatka opastusta** palauttaa työn suunnan, jos valitsit toisen kohteen.
+
+**N → Kartta** näyttää oman sijainnin valkoisena kolmiona. Suurenna rullalla, siirrä karttaa vetämällä ja napsauta kohdetta. Valitse **Opasta** tai **Tallenna paikka**. Aika ja etäisyys ovat suoria arvioita. Katuhaku toimii paikallisesti ladatulla alueella. Etsi kultainen vinoneliö ja kerää merkki jalan. Kahdeksan merkin sarjasta saa 750 € Ura-välilehdellä.
+
+## Pankit, asunnot ja ajoneuvot
+
+1. Paina B ja seuraa kartan kultaista P-merkkiä. Nuoli näyttää suunnan suhteessa kameraan ja etäisyyden linnuntietä. Kierrä rakennukset katuja pitkin. Mene pankin ovelta F:llä sisään. Pelkkä vierailu on maksuton eikä lisää etsintää.
+2. Osta ensin **sorkkarauta (75 €)** painamalla K ja valitsemalla **Osta sorkkarauta**. Sulje kauppa K:lla. Yksi sorkkarauta riittää kaikkiin pankkeihin ja automaatteihin, ja se säilyy kaupunginvaihdossa. Kävele tiskin eteen ja paina R kerran. Pysy paikallasi kunnes palkki täyttyy. Pankista saa 1 200 € ja kolme etsintätähteä. Palaa vihreälle ovelle ja paina F. Sinisellä €-merkillä merkitystä automaatista saa 240 € ja ohikulkijalta 35–112 €. Kumpikin lisää yhden tähden. Tyhjennetyllä kohteella on odotusaika. Jos jäät kiinni, sakko on 30 % käteisestä kokonaisiin euroihin alaspäin pyöristettynä.
+3. Mene mintunvihreällä pisteellä merkittyyn tavalliseen taloon F:llä. Avaa K ja valitse **Osta tämä talo** (650 €). Kun etsintä on päättynyt, pääset K-valikosta omaan kotiisi myös toisesta valmiista kaupungista. Omassa kodissa R ei tuota saalista.
+4. Valitse K-valikossa moottoripyörä (420 €) tai henkilöauto (850 €). Valitse väri ja osta ajoneuvo. Sulje valikko K:lla tai Escillä. Ulkona jalan voit valita K-valikosta **Kutsu viereen**. V-merkki näyttää oman ajoneuvon. E nousee kyytiin ja W lähtee liikkeelle. Uudelleen kutsuminen ja värinvaihto ovat ilmaisia. Väririvin viimeinen ruutu avaa oman värin valinnan.
+
+**Poliisihelikopteri** tulee ulkona vähintään kolmella etsintätähdellä. Pidä Z pohjassa, niin kamera seuraa kopteria. Neljä osumaa käynnistää pakkolaskun. Maapartio jatkaa takaa-ajoa. Ilmapartion paluuseen on vähintään 90 sekuntia ulkona pelattua aikaa. Näet osumat vasemmalla ylhäällä.
+
+**J → Omat** sisältää takin värivalinnan ja virityspajan. Moottori maksaa 240 € ja jarrut 160 € ajoneuvoa kohti. L-rajoitin käyttää pelin omia katuluokkia. Oman kodin sisällä voit nimetä kodin, vaihtaa sisustuksen, nukkua aamuun sekä siirtää rahaa kassakaappiin ja takaisin. Kaikilla omilla kodeilla on yhteiset säästöt. Kotimatka löytyy K-valikosta.
+
+**J → Asetukset** säätää valaistusta, säätä, tarkkuutta, varjoja, tekstejä, hiirtä ja ääniä. Vuorokausi kestää 48 minuuttia aktiivista peliä. Ajan pysäytys koskee vain vuorokaudenaikaa. Kokeile esimerkiksi iltavaloa klo 17.30 tai sateista yötä. Äänet alkavat ensimmäisen näppäin- tai hiiritapahtuman jälkeen.
+
+Pankkien ja käteisautomaattien sijoittelu on kuvitteellinen. Kussakin kahdeksassa valmiissa keskustassa on yhdeksän pankkia ja 19 automaattia. Verkosta haetun alueen kohdemäärä riippuu käytettävistä sisäänkäynneistä.
+
+## Kartta ja tallennus
+
+Heinola, Lahti, Helsinki, Tampere, Turku, Oulu, Kuopio ja Jyväskylä toimivat ilman verkkoa. Mukana on kustakin noin neliökilometrin kokoinen keskusta-alue. Pelin reunalla voi hakea viereisen alueen. Muut paikat haetaan käyttäjän pyynnöstä Nominatimin ja OpenStreetMapin kautta. Näiden alueiden korkeudet ovat laskennallisia. Verkkohaun toiminta riippuu palvelujen saatavuudesta ja selaimesta.
+
+Pelissä on oikeita katuja ja rakennuspohjia. Julkisivut, kalusteet, sisäänkäynnit, huoneet, liikenne ja useimmat yksityiskohdat ovat pelin luomia. Valmiit tavalliset talot käyttävät muutamaa muunnelmaa samasta huoneesta. Tontille rakennetussa talossa sisätilan koko ja kerrosluku seuraavat valittua mallia. Osa rakennuksista jää suljetuksi. Korkeusmallia on tasoitettu ja jyrkimpiä rinteitä loivennettu ajamista varten. Kaikkia karttakohteita, kuten vesistöjä, siltoja ja tunneleita, ei mallinneta erikseen.
+
+Automaattitallennus käyttää selaimen localStoragea. Peli tallentaa muun muassa kaupungin, sijainnin, rahamäärän, etsintätason, ajoneuvossa olon, sisätilan ja kameran. Sorkkarauta, kodit, molempien ajoneuvojen omistukset, värit ja kohteiden odotusajat säilyvät. Ajon aikana tallennettu ajoneuvo palautuu paikallaan. Pysäköity oma ajoneuvo kutsutaan uudestaan K-valikosta latauksen tai kaupunginvaihdon jälkeen. Liikenne ja sivuhahmot luodaan uudelleen. Keskeneräinen ryöstö peruuntuu. Päiväkirjan tiedot, säästöt, varusteet, asetukset ja työn välitavoitteet säilyvät. Peli tallentaa myös tauolla ja sivulta poistuttaessa.
+
+**J → Tallennus → Lataa varmuuskopio** tallentaa pelitilanteen JSON-tiedostoon. Valitse se toisessa selaimessa Tallennus-välilehdellä, tarkista esikatselusta kaupunki ja saldo ja vahvista vasta sitten korvaus. Varmuuskopio sisältää myös sijaintitietoja ja suosikkipaikkoja. Verkosta haetun keskustan kartta pitää ladata selaimeen erikseen.
+
+Jatka samassa selaimessa samalla osoitteella tai tiedostopolulla. Unslothin esikatselu ja levyllä oleva tiedosto voivat käyttää eri tallennuksia. Yksityinen selaus tai selaintietojen tyhjennys voi hävittää pelitilan. Tallennuksen epäonnistumisesta näkyy ilmoitus.
+
+## Jatkokehitys Qwen 4:llä
+
+Avaa Unsloth Studiossa Rosvokaupunki-projekti. Aloita uusi keskustelu työkalut käytössä. Valitse Blender MCP, jos haluat muokata avointa Blender-kohtausta. Tallenna oma Blender-työ ennen muokkausta. MCP voi suorittaa Pythonia paikallisen käyttäjän oikeuksilla. Tavallinen pelikoodin muutos ei tarvitse Blenderiä.
+
+Esimerkkipyyntö Qwenille
+
+> Lisää Heinolaan kahvila, jossa voi ostaa kahvin. Käytä projektin AGENTS.md-ohjetta. Tarkista ettei raha mene negatiiviseksi ja että saldo säilyy kaupungin vaihtuessa. Näytä lopuksi pelikuva ja testitulokset.
+
+Muokattavat lähteet ovat src/-kansiossa. Katso AGENTS.md ja docs/skills/. Nykyinen hahmo syntyy Blenderillä tiedostosta art/actor.py. Kirjastot ja offline-kartat sisältyvät koottuun peliin. Kehityskomennot käyttävät paikallisen Unslothin Nodea ja rinnakkaisen QwenTools-kansion Playwrightia. Pelkkä pelaaminen ei edellytä näitä työkaluja.
+
+## Aineistot
+
+- Katuverkot, rakennuspohjat ja osa liikkeiden nimistä © [OpenStreetMapin tekijät](https://www.openstreetmap.org/copyright). Johdetut OSM-karttatiedot ovat saatavilla [ODbL 1.0 -lisenssillä](https://opendatacommons.org/licenses/odbl/1-0/). Tiedot ovat tiedostoissa src/maps/*.json sekä pelin presets-taulukossa.
+- Korkeustiedot [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), haettu 12.12.2026. [Aineiston lähteet ja lisenssit](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Korkeudet sisältyvät h-taulukkoon erillään OSM-vektoreista.
+- Three.js r128 ja GLTFLoader, MIT. Lisenssi src/vendor/LICENSE.
+
