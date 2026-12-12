@@ -2,7 +2,25 @@
 
 [**Pelaa selaimessa**](https://samemanteri.github.io/Rosvokaupunki/) · [Radio](https://samemanteri.github.io/Rosvokaupunki/Radio.html) · [Pelin ohjeet](KEHITYS.md) · [Julkaisut](https://github.com/samemanteri/Rosvokaupunki/actions/workflows/pages.yml)
 
-Liiku näppäimillä WASD, käännä kameraa hiirellä ja avaa puhelin U-näppäimellä. Peli tarvitsee WebGL-tuen. Tallennukset ovat selain- ja sivustokohtaisia. Paikallisen tiedoston tallennukset eivät siirry automaattisesti nettiversioon.
+Rosvokaupunki on selaimessa pelattava avoimen maailman 3D-peli. Aloitat Helsingin keskustassa 150 euroa taskussa. Voit tutkia kahdeksaa suomalaista kaupunkia jalan, autolla tai moottoripyörällä. Katuverkko perustuu oikeisiin karttoihin.
+
+Miten tienaat ensimmäisen kotisi rahat? Voit tehdä keikkoja, striimata nähtävyyksiä tai kokeilla ryöstöä ja paeta poliisia. Säästöillä voit ostaa tontin, valita 60 talomallista ja rakentaa kotiin oman striimaamon.
+
+Liiku **WASD**-näppäimillä ja käännä kameraa vetämällä hiirellä. **E** vie ajoneuvoon ja takaisin ulos. **U** avaa puhelimen, **N** kartan ja **J** päiväkirjan. Peli toimii parhaiten tietokoneella selaimessa, jossa on WebGL-tuki.
+
+## Miten peli tallentuu?
+
+**Peli tallentaa edistymisesi automaattisesti tämän laitteen selaimeen.** Kun avaat [pelin](https://samemanteri.github.io/Rosvokaupunki/) uudelleen samalla laitteella ja samalla selainprofiililla, jatkat tallennetusta tilanteesta. Esimerkiksi sijaintisi, rahasi, kotisi ja omistamasi ajoneuvot säilyvät. Voit tallentaa myös itse valitsemalla **U → Tallenna peli**.
+
+Yksityisen selausikkunan sulkeminen tai sivuston tietojen tyhjentäminen voi poistaa tallennuksen. Jos näet ilmoituksen **Tallennus estetty**, salli sivuston tallentaa tietoja selaimeesi.
+
+### Siirrä peli toiselle laitteelle tai paikallisesta pelistä nettiversioon
+
+1. Avaa vanha peli. Valitse **J → Tallennus → Lataa varmuuskopio** ja säilytä ladattu JSON-tiedosto.
+2. Avaa peli uudessa selaimessa tai [nettiversiossa](https://samemanteri.github.io/Rosvokaupunki/). Avaa **J → Tallennus** ja valitse tiedosto kohdassa **Palauta pelitilanne**.
+3. Tarkista esikatselusta kaupunki ja rahamäärä. Valitse **Korvaa tallennus ja avaa peli**, kun haluat korvata tässä selaimessa olevan pelitilanteen.
+
+Gallerian kuvat ja itse tuodut musiikkitiedostot säilyvät erikseen selaimessa. Ne eivät siirry JSON-varmuuskopion mukana.
 
 ## Kehitys ja julkaisu
 
