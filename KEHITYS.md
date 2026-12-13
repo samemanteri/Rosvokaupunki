@@ -325,8 +325,8 @@ Esc → Testaustila → syötä koodi. Rajaton saldo näkyy ∞ € TESTI -merki
 ## Vaatekauppa
 Paina K ja valitse Vaatekauppa. Sovita takkeja, housuja ja kenkiä kääntämällä hahmoa hiirellä. Osta ja pue veloittaa hinnan kerran. Oma perusasu palauttaa kyseisen vaatekategorian oman värin. Omistetut vaatteet voi pukea uudelleen ilmaiseksi myös hahmomuokkaimen Vaatekauppa-painikkeesta.
 Yläosista löydät myös hupparin, pitkän takin ja T-paidan. Housuissa on shortsit.
-Valikoimassa on nyt 35 tuotetta. Vieritä vaateluetteloa nähdäksesi lisää malleja.
-K → Vaatekauppa → Päähineet. Kuusi uutta hattua nostavat valikoiman 41 tuotteeseen. Valitse vaate, napsauta väripalloa tai avaa oma värivalitsin ja vahvista osto tai värin tallennus. Pääväri muistetaan mallikohtaisesti. Y-muokkaimessa käytä päällä olevan vaatteen väririviä. Hiustyylin valinta riisuu ostetun hatun.
+Valikoimassa on 76 tuotetta. Vieritä vaateluetteloa nähdäksesi lisää malleja.
+K → Vaatekauppa → Päähineet. Jokaisessa neljässä ryhmässä on 19 mallia, yhteensä 76 tuotetta. Valitse vaate, napsauta väripalloa tai avaa oma värivalitsin ja vahvista osto tai värin tallennus. Pääväri muistetaan mallikohtaisesti. Y-muokkaimessa käytä päällä olevan vaatteen väririviä. Hiustyylin valinta riisuu ostetun hatun.
 
 ## Parveke ja ikkunat
 Tontille rakennettujen talojen ikkunoista näkyy ympäröivä kaupunki. Ulkoliikenne pysähtyy sisätilassa. Kävele toisessa kerroksessa etuseinän keskellä olevasta avoimesta ovesta parvekkeelle. Kartanossa parveke on myös neljännessä kerroksessa hissin vieressä. Pohjakartan ruskea alue on parveke ja mintunvihreä viiva sen kulkuaukko.

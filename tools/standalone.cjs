@@ -18,6 +18,8 @@ const fs = require('node:fs');
     const until = (f) => page.waitForFunction(f, null, { timeout: 24000 });
     const exec = (fn) => page.evaluate(fn);
     const key = (k) => page.keyboard.press(k);
+    // Exercise the bundled dialogue without depending on an optional local model.
+    await page.addInitScript(()=>localStorage.setItem('rosvo.npc.v1.enabled','false'));
     await page.goto(pathToFileURL(gamePath).href);
     await until(() => ready && clock > 0);
     await key('u');

@@ -16549,6 +16549,41 @@ const clothingRack = [
   ['fedora','hat','Lierihattu',48,0xb47c51,0x412624],
   ['beret','hat','Baskeri',32,0xae203b,0x261423],
   ['backcap','hat','Lippis takaperin',19,0x1e2947,0xf4cb57],
+  ['poncho','jacket','Poncho',64,0x964632,0xf4ca86],
+  ['polo','jacket','Poolopaita',39,0x334664,0xdbeafa],
+  ['hiVis','jacket','Huomioliivi',42,0xe6e835,0xe8f5ff],
+  ['denim','jacket','Farkkutakki',58,0x376083,0xcacdd0],
+  ['jog','pants','Verkkarit',28,0x38295f,0xf8e8d1],
+  ['chaps','pants','Ratsastushousut',54,0xc8ae88,0x513728],
+  ['bell','pants','Lahjehousut',44,0x5b4574,0xe9aa82],
+  ['patch','pants','Paikkafarkut',36,0x43637d,0x96bad1],
+  ['reflect','pants','Sadehousut',32,0xd5a329,0x243b52],
+  ['biker','pants','Ajohousut',89,0x242431,0xe03932],
+  ['zip','pants','Vetoketjuhousut',50,0x284539,0xd0b26c],
+  ['sailor','pants','Merimieshousut',46,0x18263a,0xffd473],
+  ['court','shoes','Tenniskengät',34,0xefe9dc,0x157455],
+  ['loaf','shoes','Loaferit',58,0x5d352d,0xeec369],
+  ['clog','shoes','Puukengät',27,0xd75c36,0xc8945b],
+  ['skate','shoes','Skeittikengät',48,0x191b21,0xefeade],
+  ['cowboy','shoes','Lännenbootsit',88,0x793f24,0xe1b069],
+  ['moon','shoes','Kuusaappaat',110,0xadbccb,0x58638c],
+  ['buckle','shoes','Solkikengät',60,0x492b41,0xeec579],
+  ['velcro','shoes','Tarralenkkarit',33,0x224f6c,0x80e8de],
+  ['chelsea','shoes','Nilkkurit',72,0x674733,0x241914],
+  ['platform','shoes','Paksupohjaiset',54,0xbd5292,0x2d1f39],
+  ['top','hat','Silinteri',85,0x222432,0xa9344f],
+  ['western','hat','Lännenhattu',59,0x966134,0x493122],
+  ['straw','hat','Olkihattu',24,0xd8ae6a,0x962733],
+  ['ears','hat','Kissapipo',26,0x423756,0xee8fbb],
+  ['fur','hat','Karvalakki',49,0x593e32,0xb68b64],
+  ['elf','hat','Tonttulakki',29,0xbc2332,0xfff4dd],
+  ['chef','hat','Kokin hattu',35,0xf4f3e7,0xc8c8c0],
+  ['news','hat','Lätsä',27,0x796659,0x413b30],
+  ['helmet','hat','Työkypärä',40,0xffaf21,0x734225],
+  ['santa','hat','Juhlahattu',17,0x7637bd,0xf7cb49],
+  ['crown','hat','Kruunu',155,0xe3aa29,0xc32242],
+  ['sailcap','hat','Merimieslakki',39,0xf0f0ec,0x152744],
+  ['wizard','hat','Velhonhattu',64,0x342568,0xf8c251],
 ].map(([id,slot,title,price,base,trim])=>({id,slot,title,price,base,trim}));
 function clothingShop(fields,draft,draw){
   const title=ui(fields,'h2');
@@ -16779,6 +16814,44 @@ function fitGarments(rig,style,look){
     const box=(...a)=>part(a.shift(),new T.BoxGeometry(1,1,1),...a);
     const torso=(y,h,m=cloth)=>band('chest',0,y,0,.196,h,.161,m);
     if(item.slot==='hat'){
+      const brim=(r,y=.043)=>band('head',0,y,0,r,.016,r*1.05);
+      const dome=()=>puff('head',0,.078,0,.127,.097,.135);
+      if(['top','western','straw'].includes(id)){
+        const high=id==='top';
+        brim(high ? .166:id==='straw' ? .228:.213);
+        band('head',0,high ? .147:.104,0,.125,high ? .212:.139,.134);
+        band('head',0,.075,0,.128,.037,.137,edge);
+        if(id==='western')for(const s of [-1,1])puff('head',s*.184,.064,0,.038,.02,.128).rotation.z=s*.68;
+      }
+      if(['ears','fur','helmet','news','sailcap'].includes(id)){
+        dome();
+        band('head',0,.046,0,.126,.041,.134,edge);
+        if(id==='ears')for(const s of [-1,1])
+          part('head',new T.ConeGeometry(1,1,12),s*.09,.17,0,.053,.101,.05).rotation.z=-s*.32;
+        if(id==='fur')for(const s of [-1,1])puff('head',s*.115,.013,0,.038,.104,.081,edge);
+        if(id==='helmet'){brim(.15);puff('head',0,.117,0,.019,.073,.131);}
+        if(id==='news'){puff('head',0,.103,-.022,.134,.075,.16);puff('head',0,.035,-.121,.099,.009,.071,edge);}
+        if(id==='sailcap')band('head',0,.114,0,.153,.092,.158);
+      }
+      if(['elf','santa','wizard'].includes(id)){
+        if(id==='wizard')brim(.21);
+        part('head',new T.CylinderGeometry(.013,.146,.267,24),0,.178,0,1,1,1.05);
+        band('head',0,.052,0,.146,.042,.151,edge);
+        if(id!=='wizard')puff('head',0,.31,0,.033,.033,.033,edge);
+        if(id==='santa')band('head',0,.144,0,.102,.018,.104,edge);
+      }
+      if(id==='chef'){
+        band('head',0,.103,0,.123,.14,.133);
+        for(let i=0;i<8;i++)puff('head',.093*sin(i*PI/4),.185,.093*cos(i*PI/4),.068,.081,.068);
+      }
+      if(id==='crown'){
+        band('head',0,.088,0,.123,.115,.134);
+        for(let i=0;i<9;i++){
+          const a=i*TAU/9;
+          part('head',new T.ConeGeometry(1,1,8),.111*sin(a),.177,-.119*cos(a),.041,.1,.041);
+          puff('head',.123*sin(a),.093,-.134*cos(a),.014,.021,.014,edge);
+        }
+      }
       if(id==='beanie'||id==='pom'){
         puff('head',0,.104,0,.127,.106,.133);
         band('head',0,.079,0,.131,.05,.139,id==='pom'?edge:cloth);
@@ -16804,6 +16877,42 @@ function fitGarments(rig,style,look){
       const drop={beanie:.028,pom:.028,bucket:.022,fedora:.043,beret:.036,backcap:.035}[id]??0;
       for(const piece of pieces)piece.position.y-=drop;
       continue;
+    }
+    if(id==='poncho'){
+      part('chest',new T.CylinderGeometry(.154,.36,.404,28),0,.27,0,1,1,.71);
+      band('chest',0,.072,0,.361,.034,.258,edge);
+    }
+    if(id==='polo')band('chest',0,.485,0,.133,.105,.132);
+    if(id==='hiVis')for(const y of [.12,.2])torso(y,.046,edge);
+    if(id==='denim')box('chest',0,.215,-.153,.014,.421,.012,edge);
+    for(const s of [-1,1]){
+      const leg=(s<0?'l':'r')+'Leg',shin=leg[0]+'Knee',foot=leg[0]+'Foot';
+      if(id==='hiVis')box('chest',s*.11,.338,-.138,.046,.242,.029,edge);
+      if(id==='denim'){
+        box('chest',s*.085,.258,-.148,.111,.094,.027);
+        box('chest',s*.085,.29,-.166,.112,.017,.013,edge);
+      }
+      if(id==='polo')band(leg[0]+'Elbow',0,-.214,0,.059,.047,.062,edge);
+      if(id==='jog')for(const joint of [leg,shin])for(const x of [.02,.049])
+        box(joint,s*x,-.19,-(joint===leg ? .089:.067),.014,.389,.017,edge);
+      if(id==='chaps')puff(leg,-s*.05,-.27,-.052,.041,.167,.033,edge);
+      if(id==='bell')part(shin,new T.CylinderGeometry(.069,.123,.36,20),0,-.21,0,1,1,1.12);
+      if(id==='patch')box(leg,0,s===1?-.303:-.208,-.086,.104,.123,.022,edge).rotation.z=s*.23;
+      if(id==='reflect'){band(shin,0,-.19,0,.082,.408,.107);band(shin,0,-.308,0,.085,.081,.11,edge);}
+      if(id==='biker')for(let j=0;j<4;j++)puff(shin,0,-.033*j,-.086,.065,.016,.027,edge);
+      if(id==='zip')box(leg,s*.041,-.151,-.083,.014,.191,.021,edge).rotation.z=s*.35;
+      if(id==='sailor')for(let j=0;j<3;j++)puff(leg,0,-.06-j*.04,-.092,.012,.012,.012,edge);
+      if(id==='court')for(let j=0;j<3;j++)box(foot,s*.062,0,-.04-j*.029,.017,.059,.016,edge).rotation.x=.32;
+      if(id==='loaf')box(foot,0,.046,-.093,.132,.022,.021,edge);
+      if(id==='clog'||id==='platform'){
+        puff(foot,0,-.049,-.067,.084,id==='clog' ? .022:.039,.151,edge);
+        puff(foot,0,.004,-.11,.079,.055,.098);
+      }
+      if(id==='cowboy')for(const k of [-1,1])box(shin,k*.029,-.201,-.091,.015,.089,.013,edge).rotation.z=-k*.68;
+      if(id==='moon')for(let j=0;j<4;j++)puff(shin,0,-.17-j*.073,0,.095,.054,.116);
+      if(id==='buckle')box(foot,0,.056,-.073,.068,.025,.048,edge);
+      if(id==='velcro')for(const z of [-.067,-.12])box(foot,0,.05,z,.127,.024,.027,edge);
+      if(id==='chelsea')puff(shin,s*.069,-.349,0,.019,.076,.059,edge);
     }
     if(id==='puffer'){
       band('chest',0,.218,0,.204,.453,.178);
@@ -16870,7 +16979,7 @@ function fitGarments(rig,style,look){
         for(const y of [-.23,-.29])band(shin,0,y,0,.069,.028,.075,edge);
       }
       if(item.slot==='shoes'){
-        const h={rubber:.335,hike:.119,high:.093,snow:.223,runner:.05}[id];
+        const h={rubber:.335,hike:.119,high:.093,snow:.223,runner:.05,cowboy:.29,moon:.31,chelsea:.166}[id]??.056;
         band(shin,0,-.427+h/2,0,.077,h,.09);
         band(shin,0,-.43+h,0,.081,.023,.093,edge);
         if(id==='snow')puff(shin,0,-.21,0,.102,.059,.112,edge);
@@ -17010,7 +17119,7 @@ function openFitting(shop=false) {
   const draw = () => {
     stylePerson(sample, draft, draft.jacket);
     sample.g.rotation.y = angle;
-    eye.position.set(0, portrait ? 1.63 : 1.14, portrait ? 1.1 : 3.49);
+    eye.position.set(0, portrait ? 1.63 : 1.14, portrait ? 1.29 : 3.49);
     eye.lookAt(0, portrait ? 1.57 : 0.92, 0);
     const old = renderer.getRenderTarget(),
       color = renderer.getClearColor(new T.Color()),
