@@ -117,7 +117,7 @@ function pose(p, speed, dt) {
     const raised = stride * (0.135 + 0.24 * run) * sin(PI * lift) ** 1.4 + air * (sign === 1 ? 0.32 : 0.12);
     const ax = p.x + sin(p.heading) * forward + sign * 0.094 * cos(p.heading),
       ay = p.y + cos(p.heading) * forward - sign * 0.094 * sin(p.heading);
-    const stair = p === player && layoutNow()?.levels === 2 && player.x < layoutNow().rail;
+    const stair = p === player && layoutNow()?.levels === 2 && player.x < layoutNow().rail && player.y >= -layoutNow().Y;
     const grade = stair
       ? 0
       : atan2(

@@ -36,6 +36,49 @@ function nearCar() {
     .filter((c) => c.ctrl !== 'cop' && dist(c, player) < 4.4 && abs(c.speed) < 10)
     .sort((a, b) => dist(a, player) - dist(b, player))[0];
 }
+function lockedCar(c){
+  return c.kind==='car' && c.ctrl==='parked' && !c.owned && !c.brokenDoor;
+}
+function breakGameDoor(c,side,seconds=12){
+  c.brokenDoor=side;
+  c.alarmUntil=clock+seconds;
+  c.alarmBeat=-1;
+  const detail=(x,y,z,w,h,d,color)=>{
+    const part=mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:col(color)}),c.body,false);
+    part.position.set(x,y,z);
+    return part;
+  };
+  // Tilt the fracture pattern with the side glass.
+  const glass=new T.Group();
+  c.body.add(glass);
+  glass.position.set(side*.806,1.116,-.246);
+  glass.rotation.z=side*.28;
+  for(let i=0;i<9;i++){
+    const angle=i*TAU/9, length=.12+.08*(i%3)/2;
+    const line=detail(0,0,0,.009,length,.009,0xc0e4ea);
+    glass.add(line);
+    line.position.set(0,cos(angle)*length/2,sin(angle)*length/2);
+    line.rotation.x=angle;
+  }
+  detail(side*.959,.706,.082,.046,.048,.22,0x292a30).rotation.x=.46;
+  c.flashers=[];
+  for(const s of [-1,1])for(const end of [-1,1]){
+    const lamp=detail(s*.79,.698,end*2.206,.17,.106,.065,0xffac20);
+    lamp.visible=false;
+    c.flashers.push(lamp);
+  }
+}
+function tickAlarm(c){
+  if(!c.flashers)return;
+  const left=c.alarmUntil-clock;
+  const beat=floor((12-left)*4);
+  if(left>0&&beat===c.alarmBeat)return;
+  c.alarmBeat=beat;
+  for(const lamp of c.flashers)lamp.visible=left>0&&beat%2===0;
+  if(left<=0){c.flashers=null;return;}
+  const gain=clamp(1-dist(c,player)/50,0,1);
+  if(gain>0)tone(beat%2?730:980,.34,.105*gain,'triangle');
+}
 function enterExitCar() {
   if (room || player.jumpY > 0.01 || player.robbing) return;
   let c = player.inCar;
@@ -64,7 +107,14 @@ function enterExitCar() {
   c = nearCar();
   if (!c) return toast('Siirry lähemmäs ajoneuvoa');
   stopMotion();
-  if (c.ctrl === 'ai') wanted();
+  if(lockedCar(c)){
+    const side=(player.x-c.x)*cos(c.heading)-(player.y-c.y)*sin(c.heading);
+    breakGameDoor(c,side>0?1:-1);
+    tone(116,.3,.22,'square');
+    tone(2260,.19,.09,'triangle');
+    wanted();
+    toast('Ovi rikki · Varashälytin käynnistyi!',2400);
+  }else if (c.ctrl === 'ai') wanted();
   stopSkid(c);
   player.inCar = c;
   for (const other of cars) other.preferred = false;
@@ -465,6 +515,7 @@ function step(dt) {
     if (room.civic) civicStep(dt);
     return;
   }
+  for(const c of cars)if(c.flashers)tickAlarm(c);
   for (let c of cars) if (c.ctrl === 'ai' || c.ctrl === 'cop') autoStep(c, dt);
   for (let p of peds) walkPed(p, dt);
   updateWanted(dt);

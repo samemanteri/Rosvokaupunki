@@ -46,6 +46,9 @@ module.exports = function inspectPlans() {
       verify(a.upper, 'up');
       move('KeyD', () => player.x > -0.6);
       verify(!roomExitNear() && floorY(player.x, player.y) === homeRise, 'upper accessible');
+      for(let y=-a.Y+1.1;y> -a.Y-1.6;y-=.1)verify(!roomBlocked(a.gate,y),'balcony doorway');
+      for(let x=-a.balcony+.45;x<a.balcony-.44;x+=.12)verify(!roomBlocked(x,-a.Y-1.2),'balcony deck');
+      verify(roomBlocked(0,-a.Y-a.depth)&&roomBlocked(1.6,-a.Y),'balcony rails and windows');
       move('KeyA', () => player.x < a.rail - 0.68);
       move('KeyS', () => player.y < a.lo - 0.67);
       move('KeyD', () => player.x > -0.42);

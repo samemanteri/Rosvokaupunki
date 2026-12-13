@@ -1,6 +1,6 @@
 # Rosvokaupunki • Kultainen tunti
 
-Avaa projektin index.html tai toimitettu Rosvokaupunki.html työpöytäselaimessa. Paketti sisältää Three.js:n, mallit ja kahdeksan kaupunkia. Suositus on Chromium-pohjainen selain, jossa WebGL ja laitteistokiihdytys toimivat.
+Avaa projektin index.html tai toimitettu Rosvokaupunki.html työpöytäselaimessa. Paketti sisältää Three.js:n, mallit ja 31 kaupunkia. Suositus on Chromium-pohjainen selain, jossa WebGL ja laitteistokiihdytys toimivat.
 
 ## Ajoneuvot, puhelin ja radio
 
@@ -140,7 +140,7 @@ Paina **U** tai napsauta yläpalkin puhelinkuvaketta. Aika pysähtyy. Poistu U- 
 
 ## Osta tontti ja rakenna koti
 
-1. Siirry ulos jalan ja avaa **K → Selaa tontteja ja taloja**. Kussakin kahdeksassa kaupungissa on kolme kuvitteellista tonttia. Ne maksavat 120, 180 ja 240 pelieuroa. Voit käydä tontilla ennen ostoa. Viimeistele työ ja odota etsinnän päättymistä ennen kaupantekoa.
+1. Siirry ulos jalan ja avaa **K → Selaa tontteja ja taloja**. Jokaisessa 31 kaupungissa on kolme kuvitteellista tonttia. Ne maksavat 120, 180 ja 240 pelieuroa. Voit käydä tontilla ennen ostoa. Viimeistele työ ja odota etsinnän päättymistä ennen kaupantekoa.
 2. Valitse tontti ja paina **Osta tontti**. Tyhjä tontti säilyy omistuksessasi. Palaa samaan kaupunkiin ja avaa tonttikauppa, kun haluat jatkaa.
 3. Valitse talosarja ja yksi kuudesta pohjasta. Käännä esikatselukuvaa hiirellä tai nuolilla. Talot maksavat 240–1 450 €. Esimerkiksi ensimmäinen tontti ja Aitta Puro maksavat yhteensä 360 €. Aloitussaldon lisäksi riittää yksi J-valikon Kaupunkikierros, jos et ole käyttänyt rahaa muuhun.
 4. Paina **Rakenna** ja **Vahvista rakentaminen**. Vahvistuksen voi perua ennen maksua. Valinta on pysyvä. Yhdelle tontille voi rakentaa yhden talon. Jos pihalla on ajoneuvo tai jalankulkija, käy tarkistamassa tilanne. Oman auton voit kutsua muualle.
@@ -317,7 +317,25 @@ F2 tai ruudun F2-painike vaihtaa kuvakulmaa takaa eteen ja siitä omiin silmiin.
 K → Selaa tontteja ja taloja → Luksus. Kuusi taloa maksavat 1 500–2 170 € sekä tontin hinnan. Aja oma ajoneuvo tumman nosto-oven eteen, pysähdy ja paina F. Paina jalan F saman oven kohdalla noutaaksesi ajoneuvon. Yksi tallipaikka taloa kohti. K-valikon kutsu vapauttaa paikan myös toisesta kaupungista. Talli toimii säilytyspaikkana, eikä sillä ole erillistä käveltävää sisätilaa.
 
 ## Jättikartanot
-Kaikki kuusi Luksus-mallia ovat nelikerroksisia (427–481 m²). Myös vanhat Luksus-kodit saavat uuden sisustuksen ja tason 3 studion. Hinnat säilyvät. Alakerrassa on ruokasali, keittiö ja takka. Portaat vievät makuuhuoneeseen ja striimaamoon (O avaa pelit, 6 käynnistää lähetyksen koneen luona). F hissin ovella tai F3 muualla kartanossa avaa kerrosvalinnan 1–4. Hissiä ei voi käyttää portailla tai kuvaamisen aikana. Kolmannessa kerroksessa O avaa Mun Tuben videovalikon. Sieltä pääset portaita pitkin ylimmän kerroksen sviittiin. Poreallas, takka ja kirjasto ovat sisustusta. Valitse hissistä 1 palataksesi alakertaan.
+Kaikki kuusi Luksus-mallia ovat nelikerroksisia (427–481 m²). Myös vanhat Luksus-kodit saavat uuden sisustuksen ja tason 3 studion. Hinnat säilyvät. Alakerrassa on ruokasali, keittiö ja takka. Portaat vievät makuuhuoneeseen ja striimaamoon (O avaa pelit, 6 käynnistää lähetyksen koneen luona). F hissin ovella tai F3 muualla kartanossa avaa kerrosvalinnan 1–4. Hissiä ei voi käyttää portailla tai kuvaamisen aikana. Kolmannessa kerroksessa O avaa Mun Tuben videovalikon. Sieltä pääset portaita pitkin ylimmän kerroksen sviittiin. Paina F4 avataksesi kerroksen kotioppaan. E käyttää lähintä kalustetta. Keittiössä voit kokata ostamistasi aineksista ja ruokasalissa tilata illallisen. Sohvalta avautuvat musiikki, videot ja pelit. Takan voi sammuttaa. Kirjastossa on lukemista, muistio ja maavisa. Sängyssä voi nukkua ja vaatekaapilla vaihtaa tyyliä. Sviitin poreallas tehostaa hyppyä ja kävelyä kahdeksi minuutiksi. Valitse hissistä 1 palataksesi alakertaan.
 
 ## Testaustila
 Esc → Testaustila → syötä koodi. Rajaton saldo näkyy ∞ € TESTI -merkinnästä. Testipelillä on oma tallennus, joka kopioidaan tavallisesta pelistä vain ensimmäisellä avauskerralla. Esc → Testaustila → Palaa tavalliseen peliin. Gallerian ja videoiden tiedostot ovat selaimessa yhteisiä. Koodi on pelin sisäinen ominaisuus, eikä se suojaa tiedostoja.
+
+## Vaatekauppa
+Paina K ja valitse Vaatekauppa. Sovita takkeja, housuja ja kenkiä kääntämällä hahmoa hiirellä. Osta ja pue veloittaa hinnan kerran. Oma perusasu palauttaa kyseisen vaatekategorian oman värin. Omistetut vaatteet voi pukea uudelleen ilmaiseksi myös hahmomuokkaimen Vaatekauppa-painikkeesta.
+Yläosista löydät myös hupparin, pitkän takin ja T-paidan. Housuissa on shortsit.
+Valikoimassa on nyt 35 tuotetta. Vieritä vaateluetteloa nähdäksesi lisää malleja.
+K → Vaatekauppa → Päähineet. Kuusi uutta hattua nostavat valikoiman 41 tuotteeseen. Valitse vaate, napsauta väripalloa tai avaa oma värivalitsin ja vahvista osto tai värin tallennus. Pääväri muistetaan mallikohtaisesti. Y-muokkaimessa käytä päällä olevan vaatteen väririviä. Hiustyylin valinta riisuu ostetun hatun.
+
+## Parveke ja ikkunat
+Tontille rakennettujen talojen ikkunoista näkyy ympäröivä kaupunki. Ulkoliikenne pysähtyy sisätilassa. Kävele toisessa kerroksessa etuseinän keskellä olevasta avoimesta ovesta parvekkeelle. Kartanossa parveke on myös neljännessä kerroksessa hissin vieressä. Pohjakartan ruskea alue on parveke ja mintunvihreä viiva sen kulkuaukko.
+
+## Auton varashälytin
+E vieraan pysäköidyn auton luona rikkoo oven ja vie kyytiin. Hälytys kestää 12 pelisekuntia ja lisää yhden etsintätähden. Omaan autoon ja jo murrettuun autoon voi nousta ilman uutta hälytystä. Auto säilyy ajokunnossa.
+
+## Suuri kartta
+Paina M. Kaikki 31 kaupunkia toimivat ilman verkkoa. Kartalla on kahdeksan alkuperäistä keskustaa ja 23 kuvitteellista kaupunkia. Alueet latautuvat yksi kerrallaan. Jatka viereiselle alueelle kävellen tai ajamalla reunan yli. Esimerkiksi Helsingistä pääsee itään Harjulaan. Piste näyttää sijaintisi. Karttaa napsauttamalla pikamatkustat jalan. Kolme tonttia jokaisessa kaupungissa. Vierailut ja merkit tallentuvat selaimeen.
+
+## Lemmikit
+Paina K ja avaa Lemmikkikauppa. Anna nimi ja valitse Osta ja ota mukaan. Koira maksaa 95 €, kissa 70 € ja kani 45 €. Omistetun lemmikin voi nimetä uudelleen, vaihtaa tai jättää lepäämään maksutta. Koira seuraa myös sisälle, portaisiin ja hissiin. Kissa ja kani odottavat ulkona. Ajon jälkeen lemmikki palaa vierelle.

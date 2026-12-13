@@ -4,7 +4,7 @@ const homeRise = 3.1,
 function houseLayout(plan) {
   const X = plan.w / 2 - 0.13,
     Y = plan.d / 2 - 0.13;
-  return { X, Y, rail: -X + 1.86, lo: -Y + 1.76, hi: Y - 1.74, levels: plan.floors, upper: false };
+  return { X, Y, gate:plan.villa ? .14:0, balcony:deckWidth(plan)/2,depth:2.13, rail: -X + 1.86, lo: -Y + 1.76, hi: Y - 1.74, levels: plan.floors, upper: false };
 }
 const layoutNow = () => (room?.plan ? roomScene.userData.layout : null);
 function onStairs(a = layoutNow()) {
@@ -15,7 +15,7 @@ function stairHeight(a, y) {
 }
 function homeHeight(a, y) {
   if (a.levels === 1) return 0;
-  if (player.x < a.rail) return stairHeight(a, y);
+  if (player.x < a.rail && player.y >= -a.Y) return stairHeight(a, y);
   return a.upper ? homeRise : 0;
 }
 function homeFootHeight(a, y, heading) {
@@ -26,7 +26,7 @@ function homeFootHeight(a, y, heading) {
 }
 function homeStep() {
   const a = layoutNow();
-  if (a?.levels !== 2 || player.x >= a.rail) return;
+  if (a?.levels !== 2 || player.y < -a.Y || player.x >= a.rail) return;
   if (player.y >= a.hi) a.upper = true;
   else if (player.y <= a.lo) a.upper = false;
 }
@@ -34,8 +34,15 @@ function roomExitNear() {
   const a = layoutNow();
   return (!a || (!a.upper && !onStairs(a))) && hypot(player.x, player.y + (a ? a.Y : 4.4)) < 2.55;
 }
+function outsideHome(a,x,y,r){
+  if(abs(x)>a.X-r||y>a.Y-r)return true;
+  if(y>=-a.Y+r)return false;
+  if(!a.upper||y< -a.Y-a.depth+r+.05||abs(x)>a.balcony-r-.05)return true;
+  return y> -a.Y-.13-r && abs(x-a.gate)>.69-r;
+}
 function homeBlocked(a, x, y, r) {
-  if (abs(x) > a.X - r || abs(y) > a.Y - r) return true;
+  if (outsideHome(a,x,y,r)) return true;
+  if(y < -a.Y) return false;
   if (a.levels > 1) {
     // Full-height open stairwell along the left wall. Only the two landings may cross the rail.
     if (abs(x - a.rail) < r + 0.055 && (a.upper ? y < a.hi + r : y > a.lo - r)) return true;
@@ -45,9 +52,10 @@ function homeBlocked(a, x, y, r) {
   );
 }
 function homeCameraHit(a, x, y, h) {
-  if (abs(x) > a.X - 0.19 || abs(y) > a.Y - 0.19) return true;
+  if(outsideHome(a,x,y,.12))return true;
+  if(a.upper&&abs(y+a.Y)<.26&&h>homeRise+2.28)return true;
   if (a.levels === 1) return false;
-  if (x < a.rail) {
+  if (x < a.rail && y >= -a.Y) {
     if (h < stairHeight(a, y) + 0.19) return true;
     if (player.x >= a.rail && !a.upper && y > a.lo && h < homeRise) return true;
     return false;
@@ -56,10 +64,16 @@ function homeCameraHit(a, x, y, h) {
   return eye < homeRise ? h > homeRise - 0.31 : h < homeRise + 0.17;
 }
 function paintHomeMap(c, a) {
-  const m = min(150 / a.X, 106 / a.Y);
+  const m = min(150 / a.X, 106 / (a.Y+a.depth));
   const upper = onStairs(a) ? player.y > (a.lo + a.hi) / 2 : a.upper;
   c.fillStyle = '#395669';
   c.fillRect(-a.X * m, -a.Y * m, 2 * a.X * m, 2 * a.Y * m);
+  if(upper){
+    c.fillStyle='#b98152';
+    c.fillRect(-a.balcony*m,a.Y*m,2*a.balcony*m,a.depth*m);
+    c.fillStyle='#92f6c6';
+    c.fillRect((a.gate-.69)*m,(a.Y-.12)*m,1.38*m,.24*m);
+  }
   c.fillStyle = '#1b3240';
   for (const b of furniture)
     if (b.upper === upper) c.fillRect((b.x - b.w / 2) * m, (-b.y - b.d / 2) * m, b.w * m, b.d * m);
@@ -88,29 +102,19 @@ function furnishPlan(door, box, hue) {
     a = (roomScene.userData.layout = houseLayout(plan));
   a.penthouse = !!roomScene.userData.penthouse;
   const { X, Y, rail, lo, hi, levels } = a;
+  // Bring the city into the home's local frame, leaving physics in room coordinates.
+  if(door.shell){
+    const shell=door.shell;
+    shell.visible=false;
+    level.visible=true;
+    level.rotation.y=-shell.rotation.y;
+    level.position.copy(shell.position).applyQuaternion(level.quaternion).negate();
+    if(a.penthouse)level.position.y-=2*homeRise;
+  }
   const white = 0xf5ebd6,
     timber = 0x9c6036,
     metal = 0x313d44,
     oat = 0xd4c0a3;
-  const rng = prng(4400 + plan.id);
-  // A sky and tree line behind the glazing, shared by every pane of this home.
-  const view = canvas(384, 256),
-    gradient = view.createLinearGradient(0, 0, 0, 256);
-  gradient.addColorStop(0, '#83badb');
-  gradient.addColorStop(0.59, '#fae2b6');
-  gradient.addColorStop(1, '#789382');
-  view.fillStyle = gradient;
-  view.fillRect(0, 0, 384, 256);
-  for (let n = 0; n < 80; n++) {
-    const x = rng() * 400,
-      y = 149 + rng() * 116;
-    view.fillStyle = n % 2 ? '#475e51' : '#749481';
-    view.fillRect(x - 2, y, 4, 125);
-    view.beginPath();
-    view.arc(x, y, 10 + rng() * 37, 0, TAU);
-    view.fill();
-  }
-  const glass = texture(view);
   for (let k = 0; k < levels; k++) {
     const up = k === 1,
       H = k * homeRise,
@@ -136,32 +140,65 @@ function furnishPlan(door, box, hue) {
         [0xb37f54, 0xc18a60, 0xb6835b, 0xbe8b63][i % 4],
       );
     if (up) piece((rail - X) / 2, -0.097, (hi + Y) / 2, X + rail, 0.194, Y - hi, 0xc18a60);
-    for (const s of [-1, 1]) {
-      piece(0, 1.55, s * (Y + 0.066), X * 2 + 0.24, 3.105, 0.13, s === 1 ? hue : 0xe9ddc9);
-      piece(s * (X + 0.066), 1.55, 0, 0.13, 3.105, 2 * Y, 0xeee7d9);
-      piece(s * (X - 0.025), 0.081, 0, 0.05, 0.162, 2 * Y, timber);
-      piece(0, 0.081, s * (Y - 0.025), X * 2, 0.162, 0.05, timber);
-    }
-    function pane(isSide, sign, u, mid, width, h) {
-      const part = (du, v, inset, w, l, d, tint, lit = false) =>
-        isSide
-          ? piece(sign * (X - inset), mid + v, u + du, d, l, w, tint, false, lit)
-          : piece(u + du, mid + v, sign * (Y - inset), w, l, d, tint, false, lit);
-      part(0, 0, 0.05, width + 0.18, h + 0.18, 0.115, plan.trim);
-      const m = part(0, 0, 0.115, width, h, 0.031, 0xffffff, true);
-      m.material.map = glass;
-      const count = width > 2.3 ? 3 : 2;
-      for (let j = 1; j < count; j++) part(width * (j / count - 0.5), 0, 0.169, 0.052, h, 0.081, white);
-      if (plan.style !== 7 && plan.variant !== 2) part(0, h * 0.22, 0.166, width, 0.055, 0.084, white);
-      part(0, -h / 2 - 0.085, 0.13, width + 0.26, 0.068, 0.28, timber);
-    }
     const wide = plan.variant === 2 || plan.style === 7 || plan.villa;
-    for (const s of [-1, 1]) {
-      if (!plan.villa || up || s > 0) pane(false, -1, s * plan.w * 0.305, 1.55, plan.w * (wide ? 0.315 : 0.225), wide ? 2.36 : 1.55);
-      pane(false, 1, s * plan.w * 0.27, 1.56, plan.w * 0.33, 1.72);
-      for (const sign of [-1, 1]) pane(true, sign, s * plan.d * 0.26, 1.58, plan.d * 0.255, 1.53);
+    for(const sideWall of [false,true])for(const sign of [-1,1]){
+      const front=!sideWall&&sign===-1;
+      const length=sideWall?Y:X+.13;
+      const paint=sideWall?0xeee7d9:front?0xe9ddc9:hue;
+      const strip=(u,v,w,h,d,inset,color,lit=false)=>sideWall?
+        piece(sign*(X-inset),v,u,d,h,w,color,false,lit):
+        piece(u,v,sign*(Y-inset),w,h,d,color,false,lit);
+      const holes=[];
+      for(const s of [-1,1]){
+        if(sideWall)holes.push([s*plan.d*.26,1.58,plan.d*.255,1.53]);
+        else if(!front)holes.push([s*plan.w*.27,1.56,plan.w*.33,1.72]);
+        else if(!plan.villa||s<0)holes.push([s*plan.w*.305,1.55,plan.w*(wide ? .315:.225),wide?2.36:1.55]);
+        else holes.push([X-1.09,1.55,1.65,2.1]);
+      }
+      if(front&&up)holes.push([a.gate,1.2,1.48,2.4,true]);
+      let start=-length;
+      function wall(l,r,b,t){
+        if(r-l>.001&&t-b>.001)strip((l+r)/2,(b+t)/2,r-l,t-b,.13,-.065,paint);
+      }
+      for(const [u,v,w,h,opening] of holes.sort((a,b)=>a[0]-b[0])){
+        const l=u-w/2,r=u+w/2,b=v-h/2,t=v+h/2;
+        wall(start,l,0,homeRise);wall(l,r,0,b);wall(l,r,t,homeRise);
+        start=r;
+        for(const x of [l,r])strip(x,v,.082,h+.08,.22,0,plan.trim);
+        strip(u,t,w,.084,.22,0,plan.trim);
+        if(opening){
+          strip(u,.012,w,.024,.33,0,metal);
+          strip(r-.06,1.04,.045,.34,.058,.134,0xd6af6b);
+          continue;
+        }
+        strip(u,b,w,.084,.22,0,plan.trim);
+        strip(u,b-.07,w+.22,.068,.32,.052,timber);
+        const glass=strip(u,v,w,h,.014,-.038,0x93ccea,true);
+        Object.assign(glass.material,{transparent:true,opacity:.115,depthWrite:false,side:T.FrontSide});
+        glass.castShadow=false;
+        glass.name='home-glass';
+        const n=w>2.3?3:2;
+        for(let i=1;i<n;i++)strip(l+w*i/n,v,.049,h,.128,.018,white);
+        if(!wide)strip(u,v+h*.22,w,.048,.12,.021,white);
+      }
+      wall(start,length,0,homeRise);
     }
-    if (up) pane(false, -1, 0, 1.29, 1.4, 2.3);
+    if(up){
+      const B=a.balcony,D=a.depth;
+      piece(0,-.107,-Y-D/2,B*2,.18,D,timber);
+      for(let j=0;j<14;j++)piece(0,-.009,-Y-(j+.5)*D/14,2*B,.018,D/14-.006,j%2?0xb98152:0xca9364);
+      for(const s of [-1,1]){
+        piece(s*B,1.1,-Y-D/2,.095,.07,D,metal);
+        for(let j=1;j<=10;j++)piece(s*B,.54,-Y-D*j/10,.04,1.08,.04,metal);
+      }
+      piece(0,1.1,-Y-D,B*2+.09,.07,.095,metal);
+      const count=Math.ceil(2*B/.17);
+      for(let j=1;j<count;j++)piece(B*(2*j/count-1),.54,-Y-D,.036,1.08,.036,metal);
+      for(const s of [-1,1]) {
+        piece(s*.93,2.06,-Y-.19,.135,.38,.115,metal);
+        piece(s*.93,2.06,-Y-.26,.098,.28,.05,0xffdb94,false,true);
+      }
+    }
     else {
       piece(0, 1.23, -Y + 0.07, 1.5, 2.46, 0.17, metal);
       piece(0, 1.17, -Y + 0.17, 1.25, 2.34, 0.1, timber);
@@ -225,9 +262,9 @@ function furnishPlan(door, box, hue) {
       piece(bedX, 0.95, z - 0.91, 2.08, 0.085, 0.44, 0xd89958);
       piece(bedX, 0.81, z + 1.21, 2.1, 1.52, 0.11, timber);
       for (let s of [-1, 1]) piece(bedX + s * 0.49, 0.93, z + 0.77, 0.91, 0.24, 0.63, white);
-      const deskX = rail + 1.61;
-      piece(deskX, 0.84, -Y + 0.73, 2.28, 0.13, 0.86, timber, true);
-      for (let s of [-1, 1]) piece(deskX + s * 0.97, 0.4, -Y + 0.73, 0.12, 0.8, 0.79, metal);
+      const deskX = min(-1.48,rail+1.61);
+      piece(deskX, 0.84, -Y + 0.73, min(2.28,2*(-deskX-.7)), 0.13, 0.86, timber, true);
+      for (let s of [-1, 1]) piece(deskX + s * min(.97,-deskX-.8), 0.4, -Y + 0.73, 0.12, 0.8, 0.79, metal);
       addPC(piece, deskX, -Y + 0.54, 0.89, true, 1);
       piece(X - 0.49, 1.12, -Y + 0.66, 0.89, 2.24, 1.19, timber, true);
       for (let j = 0; j < 4; j++) piece(X - 0.95, 0.41 + j * 0.49, -Y + 0.66, 0.06, 0.43, 1.13, 0xe6d6bd);
@@ -322,10 +359,16 @@ function mansionDecor(piece,X,Y,up,high) {
     }
     piece(1,1.1,Y-.19,3.8,2.2,.27,ink,true);
     piece(1,1.6,Y-.35,3.42,.78,.08,0x26373c);
+    const g=roomScene.userData;
+    g.flames=[];
+    g.hearth=new T.PointLight(0xff933b,1.7,4);
+    g.hearth.position.set(1,1.45,-Y+1);
+    roomScene.add(g.hearth);
     for(let i=0;i<19;i++){
       const h=.14+.26*abs(sin(i*3.7));
-      piece(-.45+.16*i,1.22+h/2,Y-.4,.13,h,.06,i%2?0xff822c:0xffcb65,false,true);
+      g.flames.push(piece(-.45+.16*i,1.22+h/2,Y-.4,.13,h,.06,i%2?0xff822c:0xffcb65,false,true));
     }
+    setFire(!homeStudio()?.fireOff);
   }
   if(high&&!up){
     // Large framed cinema screen with a backlit night skyline.

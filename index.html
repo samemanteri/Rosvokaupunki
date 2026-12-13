@@ -1253,8 +1253,8 @@
       #view-mode,#lens-mode{position:absolute;right:0;bottom:calc(100% + 8px);padding:9px 13px;border:1px solid #97ffdb55;background:#102432ed;color:#9ffbda;font-weight:bold;border-radius:20px;white-space:nowrap;pointer-events:auto}
       #lens-mode{right:12px;bottom:auto;top:calc(48% + 52px)}
       .touring #lens-mode{display:none}
-      #lift-panel button{display:block;width:100%;margin:9px 0;padding:15px;text-align:left;background:#254659;color:white;border:1px solid #638798}
-      #lift-panel button:disabled{background:#123a38;color:#84ffdc}
+      #home-activity button,#lift-panel button{display:block;width:100%;margin:9px 0;padding:15px;text-align:left;background:#254659;color:white;border:1px solid #638798}
+      #home-activity button:disabled,#lift-panel button:disabled{background:#123a38;color:#84ffdc}
       #lift-panel button:hover:not(:disabled){background:#397265}
     </style>
   </head>
@@ -1374,9 +1374,9 @@
           <div id="sheet"></div>
         </section>
         <section id="dest">
-          <h1>Suuri kartta</h1>
+          <h1>Suuri kartta · 31 kaupunkia</h1><strong id="atlas-count"></strong>
           <p>Aja rajan yli viereiseen kaupunkiin. Keltainen piste näyttää sijaintisi. Paina kaupunkia pikamatkustaaksesi jalan.</p>
-          <canvas id="districts" width="800" height="1600" aria-label="Kahdeksan kaupungin kartta, pohjoinen ylhäällä" style="display:block;width:min(100%,32vh);height:auto;margin:12px auto;cursor:pointer;border-radius:12px"></canvas>
+          <canvas id="districts" width="2000" height="2800" aria-label="31 kaupungin kartta, pohjoinen ylhäällä" style="display:block;width:min(100%,49vh);height:auto;margin:12px auto;cursor:pointer;border-radius:12px"></canvas>
           <form id="search">
             <input
               id="place"
@@ -1390,7 +1390,7 @@
           <button id="sight-go">Nähtävyydet · Avaa kamera</button>
           <p id="error" role="status"></p>
           <small
-            >Kahdeksan keskustaa toimii ilman verkkoa. Muu haku käyttää OpenStreetMapin Nominatim-palvelua ja
+            >Kaikki 31 aluetta toimivat ilman verkkoa. Mukana on 8 oikeaa keskustaa ja 23 kuvitteellista kaupunkia. Muu haku käyttää OpenStreetMapin Nominatim-palvelua ja
             lähettää hakusanasi sinne. Matka jatkuu perillä jalan.</small
           >
         </section>
@@ -1404,6 +1404,7 @@
             Esc-näppäimellä.</small
           >
         </section>
+        <section id="home-activity" hidden></section>
         <section id="lift-panel" hidden></section>
         <section id="guide">
           <details id="test-settings" style="margin:15px 0;padding:12px;background:#0b1c29;border-radius:12px">
@@ -1453,7 +1454,7 @@
             <div><kbd>Välilyönti</kbd></div>
             <span>Hyppää tai käytä käsijarrua · K korjaa oman ajoneuvon valikosta</span>
             <div><kbd>E</kbd></div>
-            <span>Nouse ajoneuvoon tai poistu</span>
+            <span>Nouse tai poistu · vieraan pysäköidyn auton ovi rikkoutuu ja hälytin soi</span>
             <div><kbd>R</kbd></div>
             <span
               >Ryöstä ohikulkija, automaatti (€) tai pankki (P). Pankkiin ja automaatille tarvitset
@@ -9074,7 +9075,7 @@ function pose(p, speed, dt) {
     const raised = stride * (0.135 + 0.24 * run) * sin(PI * lift) ** 1.4 + air * (sign === 1 ? 0.32 : 0.12);
     const ax = p.x + sin(p.heading) * forward + sign * 0.094 * cos(p.heading),
       ay = p.y + cos(p.heading) * forward - sign * 0.094 * sin(p.heading);
-    const stair = p === player && layoutNow()?.levels === 2 && player.x < layoutNow().rail;
+    const stair = p === player && layoutNow()?.levels === 2 && player.x < layoutNow().rail && player.y >= -layoutNow().Y;
     const grade = stair
       ? 0
       : atan2(
@@ -9330,7 +9331,7 @@ const homeRise = 3.1,
 function houseLayout(plan) {
   const X = plan.w / 2 - 0.13,
     Y = plan.d / 2 - 0.13;
-  return { X, Y, rail: -X + 1.86, lo: -Y + 1.76, hi: Y - 1.74, levels: plan.floors, upper: false };
+  return { X, Y, gate:plan.villa ? .14:0, balcony:deckWidth(plan)/2,depth:2.13, rail: -X + 1.86, lo: -Y + 1.76, hi: Y - 1.74, levels: plan.floors, upper: false };
 }
 const layoutNow = () => (room?.plan ? roomScene.userData.layout : null);
 function onStairs(a = layoutNow()) {
@@ -9341,7 +9342,7 @@ function stairHeight(a, y) {
 }
 function homeHeight(a, y) {
   if (a.levels === 1) return 0;
-  if (player.x < a.rail) return stairHeight(a, y);
+  if (player.x < a.rail && player.y >= -a.Y) return stairHeight(a, y);
   return a.upper ? homeRise : 0;
 }
 function homeFootHeight(a, y, heading) {
@@ -9352,7 +9353,7 @@ function homeFootHeight(a, y, heading) {
 }
 function homeStep() {
   const a = layoutNow();
-  if (a?.levels !== 2 || player.x >= a.rail) return;
+  if (a?.levels !== 2 || player.y < -a.Y || player.x >= a.rail) return;
   if (player.y >= a.hi) a.upper = true;
   else if (player.y <= a.lo) a.upper = false;
 }
@@ -9360,8 +9361,15 @@ function roomExitNear() {
   const a = layoutNow();
   return (!a || (!a.upper && !onStairs(a))) && hypot(player.x, player.y + (a ? a.Y : 4.4)) < 2.55;
 }
+function outsideHome(a,x,y,r){
+  if(abs(x)>a.X-r||y>a.Y-r)return true;
+  if(y>=-a.Y+r)return false;
+  if(!a.upper||y< -a.Y-a.depth+r+.05||abs(x)>a.balcony-r-.05)return true;
+  return y> -a.Y-.13-r && abs(x-a.gate)>.69-r;
+}
 function homeBlocked(a, x, y, r) {
-  if (abs(x) > a.X - r || abs(y) > a.Y - r) return true;
+  if (outsideHome(a,x,y,r)) return true;
+  if(y < -a.Y) return false;
   if (a.levels > 1) {
     // Full-height open stairwell along the left wall. Only the two landings may cross the rail.
     if (abs(x - a.rail) < r + 0.055 && (a.upper ? y < a.hi + r : y > a.lo - r)) return true;
@@ -9371,9 +9379,10 @@ function homeBlocked(a, x, y, r) {
   );
 }
 function homeCameraHit(a, x, y, h) {
-  if (abs(x) > a.X - 0.19 || abs(y) > a.Y - 0.19) return true;
+  if(outsideHome(a,x,y,.12))return true;
+  if(a.upper&&abs(y+a.Y)<.26&&h>homeRise+2.28)return true;
   if (a.levels === 1) return false;
-  if (x < a.rail) {
+  if (x < a.rail && y >= -a.Y) {
     if (h < stairHeight(a, y) + 0.19) return true;
     if (player.x >= a.rail && !a.upper && y > a.lo && h < homeRise) return true;
     return false;
@@ -9382,10 +9391,16 @@ function homeCameraHit(a, x, y, h) {
   return eye < homeRise ? h > homeRise - 0.31 : h < homeRise + 0.17;
 }
 function paintHomeMap(c, a) {
-  const m = min(150 / a.X, 106 / a.Y);
+  const m = min(150 / a.X, 106 / (a.Y+a.depth));
   const upper = onStairs(a) ? player.y > (a.lo + a.hi) / 2 : a.upper;
   c.fillStyle = '#395669';
   c.fillRect(-a.X * m, -a.Y * m, 2 * a.X * m, 2 * a.Y * m);
+  if(upper){
+    c.fillStyle='#b98152';
+    c.fillRect(-a.balcony*m,a.Y*m,2*a.balcony*m,a.depth*m);
+    c.fillStyle='#92f6c6';
+    c.fillRect((a.gate-.69)*m,(a.Y-.12)*m,1.38*m,.24*m);
+  }
   c.fillStyle = '#1b3240';
   for (const b of furniture)
     if (b.upper === upper) c.fillRect((b.x - b.w / 2) * m, (-b.y - b.d / 2) * m, b.w * m, b.d * m);
@@ -9414,29 +9429,19 @@ function furnishPlan(door, box, hue) {
     a = (roomScene.userData.layout = houseLayout(plan));
   a.penthouse = !!roomScene.userData.penthouse;
   const { X, Y, rail, lo, hi, levels } = a;
+  // Bring the city into the home's local frame, leaving physics in room coordinates.
+  if(door.shell){
+    const shell=door.shell;
+    shell.visible=false;
+    level.visible=true;
+    level.rotation.y=-shell.rotation.y;
+    level.position.copy(shell.position).applyQuaternion(level.quaternion).negate();
+    if(a.penthouse)level.position.y-=2*homeRise;
+  }
   const white = 0xf5ebd6,
     timber = 0x9c6036,
     metal = 0x313d44,
     oat = 0xd4c0a3;
-  const rng = prng(4400 + plan.id);
-  // A sky and tree line behind the glazing, shared by every pane of this home.
-  const view = canvas(384, 256),
-    gradient = view.createLinearGradient(0, 0, 0, 256);
-  gradient.addColorStop(0, '#83badb');
-  gradient.addColorStop(0.59, '#fae2b6');
-  gradient.addColorStop(1, '#789382');
-  view.fillStyle = gradient;
-  view.fillRect(0, 0, 384, 256);
-  for (let n = 0; n < 80; n++) {
-    const x = rng() * 400,
-      y = 149 + rng() * 116;
-    view.fillStyle = n % 2 ? '#475e51' : '#749481';
-    view.fillRect(x - 2, y, 4, 125);
-    view.beginPath();
-    view.arc(x, y, 10 + rng() * 37, 0, TAU);
-    view.fill();
-  }
-  const glass = texture(view);
   for (let k = 0; k < levels; k++) {
     const up = k === 1,
       H = k * homeRise,
@@ -9462,32 +9467,65 @@ function furnishPlan(door, box, hue) {
         [0xb37f54, 0xc18a60, 0xb6835b, 0xbe8b63][i % 4],
       );
     if (up) piece((rail - X) / 2, -0.097, (hi + Y) / 2, X + rail, 0.194, Y - hi, 0xc18a60);
-    for (const s of [-1, 1]) {
-      piece(0, 1.55, s * (Y + 0.066), X * 2 + 0.24, 3.105, 0.13, s === 1 ? hue : 0xe9ddc9);
-      piece(s * (X + 0.066), 1.55, 0, 0.13, 3.105, 2 * Y, 0xeee7d9);
-      piece(s * (X - 0.025), 0.081, 0, 0.05, 0.162, 2 * Y, timber);
-      piece(0, 0.081, s * (Y - 0.025), X * 2, 0.162, 0.05, timber);
-    }
-    function pane(isSide, sign, u, mid, width, h) {
-      const part = (du, v, inset, w, l, d, tint, lit = false) =>
-        isSide
-          ? piece(sign * (X - inset), mid + v, u + du, d, l, w, tint, false, lit)
-          : piece(u + du, mid + v, sign * (Y - inset), w, l, d, tint, false, lit);
-      part(0, 0, 0.05, width + 0.18, h + 0.18, 0.115, plan.trim);
-      const m = part(0, 0, 0.115, width, h, 0.031, 0xffffff, true);
-      m.material.map = glass;
-      const count = width > 2.3 ? 3 : 2;
-      for (let j = 1; j < count; j++) part(width * (j / count - 0.5), 0, 0.169, 0.052, h, 0.081, white);
-      if (plan.style !== 7 && plan.variant !== 2) part(0, h * 0.22, 0.166, width, 0.055, 0.084, white);
-      part(0, -h / 2 - 0.085, 0.13, width + 0.26, 0.068, 0.28, timber);
-    }
     const wide = plan.variant === 2 || plan.style === 7 || plan.villa;
-    for (const s of [-1, 1]) {
-      if (!plan.villa || up || s > 0) pane(false, -1, s * plan.w * 0.305, 1.55, plan.w * (wide ? 0.315 : 0.225), wide ? 2.36 : 1.55);
-      pane(false, 1, s * plan.w * 0.27, 1.56, plan.w * 0.33, 1.72);
-      for (const sign of [-1, 1]) pane(true, sign, s * plan.d * 0.26, 1.58, plan.d * 0.255, 1.53);
+    for(const sideWall of [false,true])for(const sign of [-1,1]){
+      const front=!sideWall&&sign===-1;
+      const length=sideWall?Y:X+.13;
+      const paint=sideWall?0xeee7d9:front?0xe9ddc9:hue;
+      const strip=(u,v,w,h,d,inset,color,lit=false)=>sideWall?
+        piece(sign*(X-inset),v,u,d,h,w,color,false,lit):
+        piece(u,v,sign*(Y-inset),w,h,d,color,false,lit);
+      const holes=[];
+      for(const s of [-1,1]){
+        if(sideWall)holes.push([s*plan.d*.26,1.58,plan.d*.255,1.53]);
+        else if(!front)holes.push([s*plan.w*.27,1.56,plan.w*.33,1.72]);
+        else if(!plan.villa||s<0)holes.push([s*plan.w*.305,1.55,plan.w*(wide ? .315:.225),wide?2.36:1.55]);
+        else holes.push([X-1.09,1.55,1.65,2.1]);
+      }
+      if(front&&up)holes.push([a.gate,1.2,1.48,2.4,true]);
+      let start=-length;
+      function wall(l,r,b,t){
+        if(r-l>.001&&t-b>.001)strip((l+r)/2,(b+t)/2,r-l,t-b,.13,-.065,paint);
+      }
+      for(const [u,v,w,h,opening] of holes.sort((a,b)=>a[0]-b[0])){
+        const l=u-w/2,r=u+w/2,b=v-h/2,t=v+h/2;
+        wall(start,l,0,homeRise);wall(l,r,0,b);wall(l,r,t,homeRise);
+        start=r;
+        for(const x of [l,r])strip(x,v,.082,h+.08,.22,0,plan.trim);
+        strip(u,t,w,.084,.22,0,plan.trim);
+        if(opening){
+          strip(u,.012,w,.024,.33,0,metal);
+          strip(r-.06,1.04,.045,.34,.058,.134,0xd6af6b);
+          continue;
+        }
+        strip(u,b,w,.084,.22,0,plan.trim);
+        strip(u,b-.07,w+.22,.068,.32,.052,timber);
+        const glass=strip(u,v,w,h,.014,-.038,0x93ccea,true);
+        Object.assign(glass.material,{transparent:true,opacity:.115,depthWrite:false,side:T.FrontSide});
+        glass.castShadow=false;
+        glass.name='home-glass';
+        const n=w>2.3?3:2;
+        for(let i=1;i<n;i++)strip(l+w*i/n,v,.049,h,.128,.018,white);
+        if(!wide)strip(u,v+h*.22,w,.048,.12,.021,white);
+      }
+      wall(start,length,0,homeRise);
     }
-    if (up) pane(false, -1, 0, 1.29, 1.4, 2.3);
+    if(up){
+      const B=a.balcony,D=a.depth;
+      piece(0,-.107,-Y-D/2,B*2,.18,D,timber);
+      for(let j=0;j<14;j++)piece(0,-.009,-Y-(j+.5)*D/14,2*B,.018,D/14-.006,j%2?0xb98152:0xca9364);
+      for(const s of [-1,1]){
+        piece(s*B,1.1,-Y-D/2,.095,.07,D,metal);
+        for(let j=1;j<=10;j++)piece(s*B,.54,-Y-D*j/10,.04,1.08,.04,metal);
+      }
+      piece(0,1.1,-Y-D,B*2+.09,.07,.095,metal);
+      const count=Math.ceil(2*B/.17);
+      for(let j=1;j<count;j++)piece(B*(2*j/count-1),.54,-Y-D,.036,1.08,.036,metal);
+      for(const s of [-1,1]) {
+        piece(s*.93,2.06,-Y-.19,.135,.38,.115,metal);
+        piece(s*.93,2.06,-Y-.26,.098,.28,.05,0xffdb94,false,true);
+      }
+    }
     else {
       piece(0, 1.23, -Y + 0.07, 1.5, 2.46, 0.17, metal);
       piece(0, 1.17, -Y + 0.17, 1.25, 2.34, 0.1, timber);
@@ -9551,9 +9589,9 @@ function furnishPlan(door, box, hue) {
       piece(bedX, 0.95, z - 0.91, 2.08, 0.085, 0.44, 0xd89958);
       piece(bedX, 0.81, z + 1.21, 2.1, 1.52, 0.11, timber);
       for (let s of [-1, 1]) piece(bedX + s * 0.49, 0.93, z + 0.77, 0.91, 0.24, 0.63, white);
-      const deskX = rail + 1.61;
-      piece(deskX, 0.84, -Y + 0.73, 2.28, 0.13, 0.86, timber, true);
-      for (let s of [-1, 1]) piece(deskX + s * 0.97, 0.4, -Y + 0.73, 0.12, 0.8, 0.79, metal);
+      const deskX = min(-1.48,rail+1.61);
+      piece(deskX, 0.84, -Y + 0.73, min(2.28,2*(-deskX-.7)), 0.13, 0.86, timber, true);
+      for (let s of [-1, 1]) piece(deskX + s * min(.97,-deskX-.8), 0.4, -Y + 0.73, 0.12, 0.8, 0.79, metal);
       addPC(piece, deskX, -Y + 0.54, 0.89, true, 1);
       piece(X - 0.49, 1.12, -Y + 0.66, 0.89, 2.24, 1.19, timber, true);
       for (let j = 0; j < 4; j++) piece(X - 0.95, 0.41 + j * 0.49, -Y + 0.66, 0.06, 0.43, 1.13, 0xe6d6bd);
@@ -9648,10 +9686,16 @@ function mansionDecor(piece,X,Y,up,high) {
     }
     piece(1,1.1,Y-.19,3.8,2.2,.27,ink,true);
     piece(1,1.6,Y-.35,3.42,.78,.08,0x26373c);
+    const g=roomScene.userData;
+    g.flames=[];
+    g.hearth=new T.PointLight(0xff933b,1.7,4);
+    g.hearth.position.set(1,1.45,-Y+1);
+    roomScene.add(g.hearth);
     for(let i=0;i<19;i++){
       const h=.14+.26*abs(sin(i*3.7));
-      piece(-.45+.16*i,1.22+h/2,Y-.4,.13,h,.06,i%2?0xff822c:0xffcb65,false,true);
+      g.flames.push(piece(-.45+.16*i,1.22+h/2,Y-.4,.13,h,.06,i%2?0xff822c:0xffcb65,false,true));
     }
+    setFire(!homeStudio()?.fireOff);
   }
   if(high&&!up){
     // Large framed cinema screen with a backlit night skyline.
@@ -9696,6 +9740,142 @@ function mansionDecor(piece,X,Y,up,high) {
     piece(-1.81,.735,-1.3,2.7,.04,2.56,0x45b6c3,false,true);
     for(let i=0;i<17;i++)piece(-1.81+1.1*cos(i*4),.768,-1.3+1.1*sin(i*3),.12,.025,.085,0xbbf2f1,false,true);
   }
+}
+
+</script>
+<script>
+// Coordinates use the same local metres as furnishPlan. Only the current floor is active.
+function homeActivities() {
+  if (!homeNow() || room.bank || room.civic || room.market || onStairs()) return [];
+  const a=layoutNow(), actions=[];
+  function add(id,label,x,y,w,d) {
+    const gap=hypot(max(0,abs(player.x-x)-w/2),max(0,abs(player.y-y)-d/2));
+    actions.push({id,label,x,y,gap});
+  }
+  if(!a){
+    add('sofa','Sohva · musiikki ja videot',0,3.51,3.6,1.1);
+    for(const s of [-1,1]) add('books','Kirjahylly · lue tai pelaa',s*3.43,4,1.7,.7);
+    add('table','Pöytä · syö eväitä',.75,1.28,1.3,1.12);
+  } else {
+    const {X,Y,upper,penthouse}=a;
+    if(penthouse && upper){
+      add('spa','Poreallas · rentoudu',-1.81,-1.3,3.04,2.9);
+      add('bed','Sviitti · nuku',2.45,1.85,3.18,3.4);
+    } else if(penthouse){
+      add('books','Kirjasto · lue tai pelaa',X-.34,0,.64,5.4);
+      add('cinema','Elokuvasali · Mun Tube',.9,-.35,4.42,2.9);
+    } else if(upper){
+      add('bed','Sänky · nuku',X-1.8,Y-1.75,2.04,2.42);
+      add('closet','Vaatekaappi · vaihda tyyliä',X-.49,-Y+.66,.89,1.19);
+    } else {
+      const center=a.levels===2 ? .93 : 0;
+      add('kitchen','Keittiö · valmista ruokaa',X-.43,-.54,.79,4.14);
+      add('sofa','Olohuone · musiikki ja videot',center,Y-1.52,3.02,1.03);
+      add('table','Pöytä · syö eväitä',center,Y-3.11,1.84,.87);
+      if(room.plan.villa){
+        add('dining','Ruokasali · tarjoile ateria',-2.25,.85,2.26,2.65);
+        add('fire','Takka · sytytä tai sammuta',1,Y-.19,3.8,.27);
+      }
+    }
+  }
+  const pc=roomScene.userData.computer;
+  if(pc && pc.up===!!a?.upper) add('pc','Tietokone · pelit ja studio',pc.x,pc.y,1.3,.65);
+  return actions.sort((a,b)=>a.gap-b.gap);
+}
+function nearActivity(){
+  const item=homeActivities()[0];
+  return item?.gap<=1.55 && (item.id!=='pc'||computerReady()) ? item : null;
+}
+function setFire(on){
+  const g=roomScene.userData;
+  if(!g.flames)return;
+  for(const flame of g.flames) flame.visible=on;
+  g.hearth.intensity=on?1.7:0;
+}
+function homePanel(title,desc){
+  openMenu(false);
+  $('guide').hidden=true;
+  const panel=$('home-activity');
+  panel.replaceChildren();
+  panel.hidden=false;
+  ui(panel,'h1',title);
+  ui(panel,'p',desc);
+  return panel;
+}
+function homeGuide(){
+  const panel=homePanel('Oman kodin opas','Kävele kalusteen viereen ja paina E. Valitse alta kohde, niin kamera kääntyy sitä kohti.');
+  for(const item of homeActivities()){
+    btn(panel,item.label+' · '+Math.ceil(item.gap)+' m',()=>{
+      resume();
+      cam.yaw=player.heading=atan2(item.x-player.x,item.y-player.y);
+      cam.reach=null;
+      toast(item.label+' · E');
+    }).dataset.home=item.id;
+  }
+  if(room.plan?.villa)ui(panel,'p','F3 · Hissi  |  1 Ruokasali ja keittiö  ·  2 Makuuhuone ja studio  ·  3 Elokuvasali ja kirjasto  ·  4 Sviitti ja poreallas');
+  if(onStairs())ui(panel,'p','Siirry ensin pois portailta.');
+  btn(panel,'Takaisin',resume);
+}
+function useActivity(){
+  const item=nearActivity();
+  if(!item)return homeGuide();
+  if(item.id==='pc')return openComputer();
+  if(item.id==='closet')return openFitting();
+  if(item.id==='kitchen')return openPhone('Keittiö');
+  if(item.id==='cinema')return openGallery('videos');
+  const deco=book.decor[nickKey(homeNow())]??={};
+  function finish(msg){
+    if(paused)resume();
+    toast(msg+(saveGame()?'':' · Tallennus estyi'));
+  }
+  if(item.id==='fire'){
+    deco.fireOff=!deco.fireOff;
+    setFire(!deco.fireOff);
+    return finish(deco.fireOff?'Takka sammutettu':'Takka sytytetty');
+  }
+  const m=book.market;
+  if(item.id==='spa'){
+    m.boost.hyppy=max(m.boost.hyppy,120);
+    m.boost.askel=max(m.boost.askel,120);
+    return finish('Poreallas · Hyppy +10 % ja kävely +20 % · 2 min');
+  }
+  const panel=homePanel(item.label.split(' · ')[0],item.label.split(' · ')[1]);
+  const action=(id,label,fn,disabled=false)=>{btn(panel,label,()=>{if(panel.hidden||!homeNow())return;if(id!=='read')panel.hidden=true;fn();},disabled).id='home-'+id;};
+  if(item.id==='bed'){
+    ui(panel,'p','Lepo siirtää pelikelloa ja antaa juoksuun 15 % lisää vauhtia 3 minuutiksi. Työ tai etsintä estää nukkumisen.');
+    for(const n of [1,8])action('sleep-'+n,n===1?'Ota tunnin päiväunet':'Nuku 8 tuntia',()=>{
+      book.prefs.hour=(book.prefs.hour+n)%24;
+      m.boost.juoksu=max(180,m.boost.juoksu);
+      finish('Heräsit klo '+hourText()+' · Juoksu +15 %');
+    },!!book.work||!!player.wanted);
+  }else if(item.id==='sofa'){
+    action('music','Avaa musiikkisoitin',()=>openPhone('Musiikki'));
+    action('videos','Katso Mun Tubea',()=>openGallery('videos'));
+    action('games','Pelaa sohvalla',()=>openPhone('Pelit'));
+  }else if(item.id==='books'){
+    action('quiz','Pelaa maavisaa',()=>openPhone('Maavisa'));
+    action('notes','Avaa oma muistio',()=>openPhone('Muistio'));
+    action('read','Lue kaupunkiopasta',()=>{
+      const i=(presets.indexOf(world)+1+presets.length)%presets.length;
+      const town=presets[i];
+      ui(panel,'p',town.name+' · Tontit löytyvät näiltä kaduilta — '+townLots(town).map(l=>l.street).join(', ')+'. Avaa koko kartta M-näppäimellä ulkona.');
+      $('home-read').disabled=true;
+    });
+  }else{
+    if(item.id==='dining') action('meal','Tarjoile illallinen · 15 € · kaikki liikkumisedut 2 min',()=>{
+      if(player.money<15)return;
+      player.money-=15;
+      for(const k of Object.keys(boosts))m.boost[k]=min(300,m.boost[k]+120);
+      finish('Illallinen tarjoiltu · Kävely, juoksu ja hyppy tehostuivat');
+    },player.money<15||Object.values(m.boost).every(v=>v>=300));
+    for(const [id,icon,label,,k,seconds] of groceries)if(m.bag[id])action(id,icon+' '+label+' × '+m.bag[id]+' · '+boosts[k],()=>{
+      if(!m.bag[id])return;
+      m.bag[id]--;m.boost[k]=min(300,m.boost[k]+seconds);
+      finish(label+' · '+boosts[k]);
+    },m.boost[k]>=300);
+    action('shop','Tilaa ruokaa lähikaupasta',()=>{resume();openShop();marketPage();});
+  }
+  action('cancel','Takaisin',resume);
 }
 
 </script>
@@ -9935,6 +10115,11 @@ function leaveRoom(persist = true) {
   if (inCustody()) return lockedNotice();
   if (!room) return;
   lastSeen = clock;
+  if(room.shell){
+    room.shell.visible=true;
+    level.position.set(0,0,0);
+    level.rotation.set(0,0,0);
+  }
   level.visible = true;
   level.add(player.group);
   Object.assign(player, exitSpot);
@@ -10266,6 +10451,7 @@ function getActions() {
   if (room?.civic) return civicHint();
   const c = player.inCar,
     a = player.robbing;
+  if(c?.alarmUntil>clock)return '🚨 Varashälytin · '+Math.ceil(c.alarmUntil-clock)+' s'+(abs(c.speed)<2.6?'　<kbd>E</kbd> Poistu':'');
   const bay = villaBay();
   if (bay) return '<kbd>F</kbd> Autotalli · ' + (c ? 'Pysäköi' : bay.deed.parked ? 'Ota ulos · '+modelsForSale[bay.deed.parked].title : 'Vapaa paikka');
   if (a) return a.label + '… · Liike keskeyttää';
@@ -10276,6 +10462,10 @@ function getActions() {
     car = !room && nearCar();
   const target = robTarget();
   if (room) {
+    if(homeNow()&&!finder.open){
+      const activity=nearActivity();
+      hints.push(activity?'<kbd>E</kbd> '+activity.label:'<kbd>F4</kbd> Kotiopas');
+    }
     if(layoutNow()?.penthouse && !layoutNow().upper && !onStairs()) hints.push('<kbd>O</kbd> Elokuvasali');
     if (computerReady())
       hints.push(
@@ -10326,7 +10516,7 @@ function getActions() {
     }
     const fan = nearFan();
     if (fan) hints.push('<kbd>5</kbd> Fanikuva · ' + regulars[fan.fan].name);
-    if (car) hints.push('<kbd>E</kbd> ' + (car.kind === 'bike' ? 'Pyörän kyytiin' : 'Autoon'));
+    if (car) hints.push('<kbd>E</kbd> ' + (car.kind === 'bike' ? 'Pyörän kyytiin' : lockedCar(car)?'Riko ovi ja nouse autoon · 🚨 Hälytin':'Autoon'));
   }
   if (target && (target.kind || !hints.length || room)) {
     if (missingCrowbar(target) && available(target)) {
@@ -10748,7 +10938,7 @@ const houseForms = [
   ['Puro', 8.4, 7.4, 1, 'Kuisti', 0],
   ['Niitty', 10.4, 8.2, 1, 'Kukkalaatikot ja ikkunaluukut', 105],
   ['Ranta', 12.2, 9, 1, 'Leveä pergola ja lasiseinä', 220],
-  ['Koivu', 8.8, 8, 2, 'Ranskalainen parveke', 340],
+  ['Koivu', 8.8, 8, 2, 'Avoin parveke', 340],
   ['Lehto', 10.6, 8.8, 2, 'Katettu parveke', 495],
   ['Hovi', 12.4, 9.6, 2, 'Pitkä parveke ja säleiköt', 670],
 ];
@@ -10774,6 +10964,9 @@ const housePlans = houseSeries.flatMap(([series, desc, profile, wall, roof, trim
     area: style===10 ? Math.round((11.6 + variant*.16)*(9.2+variant*.1)*4) : Math.round(w * d * floors),
   })),
 );
+function deckWidth(plan){
+  return plan.villa?plan.w-.26:plan.variant===5?plan.w*.91:plan.variant===4?plan.w*.52:3.8;
+}
 function houseModel(plan, base = 0.27) {
   const { w, d, wall, roof, trim, floors, style, variant, profile } = plan;
   const X = w / 2,
@@ -10896,9 +11089,10 @@ function houseModel(plan, base = 0.27) {
       box(0,y,0,w+.55,.23,d+.56,roof);
       box(0,y-.14,Z+.22,w+.45,.065,.09,trim);
       windowAt(false,1,0,y+1.5,1.66,2.4);
-      box(0,y,Z+.63,w-.26,.16,1.3,iron);
-      box(0,y+1.06,Z+1.22,w-.24,.075,.09,trim);
-      for(let x=-X+.2;x<X;x+=.32)box(x,y+.52,Z+1.22,.04,1.02,.04,iron);
+      if(y===6.2)continue;
+      box(0,y,Z+1,w-.26,.16,2,iron);
+      box(0,y+1.06,Z+2,w-.24,.075,.09,trim);
+      for(let x=-X+.2;x<X;x+=.32)box(x,y+.52,Z+2,.04,1.02,.04,iron);
     }
     for(const s of [-1,1]){
       box(s*(X-.21),H/2,Z+.18,.41,H,.48,wall);
@@ -10937,15 +11131,15 @@ function houseModel(plan, base = 0.27) {
   box(0.46, 1.02, Z + 0.302, 0.054, 0.36, 0.098, 0xf6be61);
   box(0, -0.076, Z + 0.25, 1.96, 0.15, 0.55, 0x999389);
   box(-0.91, 2.05, Z + 0.126, 0.18, 0.38, 0.2, 0xffd280);
-  const aw = [2.6, 2.9, w * 0.81, 2.4, w * 0.52, w * 0.91][variant],
-    depth = [0.98, 1.38, 1.77, 0.6, 1.48, 1.71][variant];
+  const aw = floors===2?deckWidth(plan):[2.6, 2.9, w * 0.81, 2.4, w * 0.52, w * 0.91][variant],
+    depth = floors===2?2:[0.98, 1.38, 1.77, 0.6, 1.48, 1.71][variant];
   const top = floors === 2 ? 3.12 : 2.64;
   box(0, top, Z + depth / 2, aw, 0.165, depth + 0.12, variant === 2 ? wood : roof);
   if (!plan.villa && variant > 0 && variant !== 3) {
     for (let s of [-1, 1])
       box(s * (aw / 2 - 0.1), top / 2 - 0.36, Z + depth - 0.11, 0.14, top + 0.72, 0.14, trim);
   }
-  if (variant === 2)
+  if (variant === 2 && floors===1)
     for (let i = -aw / 2; i <= aw / 2; i += 0.52)
       box(i, top + 0.14, Z + depth / 2, 0.095, 0.15, depth + 0.36, wood);
   if (floors === 2) {
@@ -11020,7 +11214,7 @@ const lotSites = {
 };
 function townLots(town) {
   if (!presets.includes(town)) return [];
-  return lotSites[town.name].map(([x, y, turns, street], i) => {
+  return (town.lots||lotSites[town.name]).map(([x, y, turns, street], i) => {
     const angle = (turns * PI) / 2;
     return {
       x,
@@ -11106,9 +11300,9 @@ function erectHouse(p, plan) {
   const A = plan.w / 2 + 0.18,
     B = plan.d / 2 + 0.18;
   // Include projecting porch columns in collisions, keep the approach to the door clear.
-  const aw = [0, 2.9, plan.w * 0.81, 0, plan.w * 0.52, plan.w * 0.91][plan.variant],
-    projection = [0, 1.38, 1.77, 0, 1.48, 1.71][plan.variant];
-  if (aw && !plan.villa)
+  const aw = plan.floors===2 ? deckWidth(plan) : [0, 2.9, plan.w * 0.81, 0, plan.w * 0.52, plan.w * 0.91][plan.variant],
+    projection = plan.floors===2 ? 2 : [0, 1.38, 1.77, 0, 1.48, 1.71][plan.variant];
+  if (aw && !plan.villa && plan.variant!==3)
     for (const side of [-1, 1]) {
       const q = lotPoint(p, side * (aw / 2 - 0.1), plan.d / 2 + projection - 0.11);
       indexBlock({ ...q, x0: q.x, x1: q.x, y0: q.y, y1: q.y, radius: 0.13 });
@@ -11148,6 +11342,7 @@ function erectHouse(p, plan) {
   building.rotation.y = PI - p.angle;
   level.add(building);
   const door = { b, plan, ...lotPoint(p, 0, B + 1.6), name: plan.name, nx: p.nx, ny: p.ny, angle: p.angle };
+  door.shell=building;
   p.door = door;
   doors.push(door);
   lastMap = -1;
@@ -11695,6 +11890,8 @@ function showOffers(message = '') {
     return card;
   }
   button(root, 'Lähikauppa · Ruoka ja eväät', marketPage, 'buy').id = 'grocery';
+  button(root,'Vaatekauppa · Sovita ja osta',()=>{resume();openFitting(true)},'buy').id='clothes-shop';
+  button(root,'Lemmikkikauppa · Koira, kissa ja kani',()=>petShop(),'buy').id='pet-shop';
   if (homeNow()) studioCard(article);
   const areas = level.userData.lots;
   const plots = article(
@@ -11704,7 +11901,7 @@ function showOffers(message = '') {
   if (areas.length) {
     el(plots, 'p', 'Osta tontti alkaen 120 € ja valitse 66 talomallista. Luksus · kuusi nelikerroksista jättikartanoa, joissa on autotalli ja valmis striimaamo.');
     button(plots, 'Selaa tontteja ja taloja', plotShop, 'buy').id = 'lot-shop';
-  } else el(plots, 'p', 'Tontteja voi ostaa kahdeksassa valmiissa kaupungissa.');
+  } else el(plots, 'p', 'Tontteja voi ostaa kaikissa 31 kaupungissa.');
   const gear = article('Sorkkarauta', property.crowbar ? '✓ Omistuksessa' : crowbarPrice + ' €');
   gear.id = 'crowbar';
   if (!property.crowbar) {
@@ -11839,6 +12036,152 @@ function openShop() {
 }
 $('garage').onclick = openShop;
 $('route').onclick = guideNext;
+
+</script>
+<script>
+const companions=[
+  ['dog','🐶 Koira','Rekku',95,'Heiluttaa häntää ja juoksee vierelläsi.'],
+  ['cat','🐱 Kissa','Misu',70,'Kulkee kevyin askelin häntä pystyssä.'],
+  ['rabbit','🐰 Kani','Papu',45,'Loikkii perässäsi pitkin kaupunkia.']
+];
+function readCompanions(src){
+  const names={};
+  for(const [id,,fallback] of companions){
+    const value=src?.names?.[id];
+    if(typeof value==='string')names[id]=value.trim().slice(0,20)||fallback;
+  }
+  return {names,active:Object.hasOwn(names,src?.active)?src.active:null};
+}
+function petShop(message=''){
+  const root=$('offers'),pets=book.pets;
+  root.replaceChildren();
+  $('dialog').scrollTop=0;
+  $('balance').textContent='Saldo  '+player.money.toLocaleString('fi-FI')+' €';
+  shopNote(message);
+  btn(root,'← Kauppaan',()=>showOffers());
+  ui(root,'h2','Lemmikkikauppa');
+  ui(root,'p','Koira seuraa sinua myös sisälle. Kissa ja kani odottavat ulkona. Ajon jälkeen lemmikki palaa vierellesi.');
+  for(const [id,title,fallback,price,desc] of companions){
+    const card=ui(root,'article'),header=ui(card,'header');
+    const owned=Object.hasOwn(pets.names,id),active=pets.active===id;
+    ui(header,'strong',title);
+    ui(header,'span',active?'Mukana':owned?'Omistat':price+' €');
+    ui(card,'p',desc);
+    const input=ui(card,'input');
+    input.maxLength=20;
+    input.id='pet-name-'+id;
+    input.setAttribute('aria-label',title+' · nimi');
+    input.value=pets.names[id]||fallback;
+    input.style.cssText='display:block;width:100%;max-width:none;box-sizing:border-box;margin:8px 0;padding:6px 10px;height:36px;background:#10212c;border:1px solid #60808c;border-radius:8px;cursor:text';
+    input.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
+    function commit(take){
+      if(!Object.hasOwn(pets.names,id)){
+        if(player.money<price)return;
+        player.money-=price;
+      }
+      pets.names[id]=input.value.trim().slice(0,20)||fallback;
+      pets.active=take?id:null;
+      petShop(saveGame()?pets.names[id]+(take?' lähtee mukaan!':' jää lepäämään.'):'Tallennus estetty selaimessa');
+    }
+    const short=!owned&&player.money<price;
+    btn(card,short?'Puuttuu '+(price-player.money)+' €':active?'Tallenna nimi':owned?'Ota mukaan':'Osta ja ota mukaan · '+price+' €',()=>commit(true),short,'buy').id='pet-'+id;
+    if(active)btn(card,'Jätä lepäämään',()=>commit(false)).id='pet-rest';
+  }
+}
+function createCompanion(id,parent){
+  const root=new T.Group(),body=new T.Group(),head=new T.Group(),tail=new T.Group(),legs=[];
+  const dog=id==='dog',rabbit=id==='rabbit';
+  parent.add(root);
+  root.add(body);body.add(head,tail);
+  const size=dog?1:rabbit ? .61:.75;
+  root.scale.setScalar(size);
+  const fur=dog?0xb86329:rabbit?0xd4b69c:0x48536a,white=0xffedd4,ink=0x201c24;
+  const ball=new T.SphereGeometry(1,14,10),materials=new Map();
+  function part(parent,x,y,z,w,h,d,color,geo=ball){
+    if(!materials.has(color))materials.set(color,new T.MeshLambertMaterial({color:col(color)}));
+    const o=mesh(geo,materials.get(color),parent);
+    o.position.set(x,y,z);o.scale.set(w,h,d);return o;
+  }
+  blob(root,1.14,1.48);
+  part(body,0,.389,0,.184,.198,.355,fur);
+  part(body,0,.42,-.22,.168,.204,.154,white);
+  part(body,0,.528,-.243,.17,.052,.164,0x0fa797);
+  part(body,0,.498,-.41,.03,.037,.012,0xf5bd47);
+  head.position.set(0,.633,-.331);
+  part(head,0,0,0,.202,.187,.178,fur);
+  part(head,0,-.061,-.144,.125,.089,dog ? .134:.072,white);
+  part(head,0,-.027,dog?-.263:-.213,.045,.032,.026,rabbit?0xd17c87:ink);
+  for(const s of [-1,1]){
+    part(head,s*.085,.027,-.156,.027,.035,.022,ink);
+    part(head,s*.085,.039,-.175,.009,.009,.006,0xffffff);
+    if(dog)part(head,s*.179,-.014,.014,.078,.164,.099,0x64331d).rotation.z=s*.21;
+    else if(rabbit){
+      part(head,s*.088,.244,0,.065,.201,.049,fur).rotation.z=-s*.18;
+      part(head,s*.088,.25,-.032,.036,.154,.024,0xefaaa4).rotation.z=-s*.18;
+    }else part(head,s*.117,.156,0,.102,.215,.099,fur,new T.ConeGeometry(1,1,10)).rotation.z=-s*.28;
+    for(const z of [-1,1]){
+      const leg=new T.Group();body.add(leg);legs.push([leg,s*z]);
+      leg.position.set(s*.109,.327,z*.205);
+      part(leg,0,-.114,0,.063,.17,.073,fur);
+      part(leg,0,-.272,-.034,.071,.056,.104,white);
+    }
+  }
+  tail.position.set(0,.427,.291);
+  if(rabbit)part(tail,0,.05,.077,.102,.102,.102,white);
+  else for(let j=0;j<7;j++)part(tail,0,j*(dog ? .038:.073),.04+j*.04,.052,.076,.059,j>4?white:fur);
+  return {root,body,head,tail,legs,id,phase:0,x:NaN,y:NaN};
+}
+function followCompanion(dt){
+  const id=book.pets.active;
+  // Room and street have separate transforms and disposal lifetimes.
+  const parent=room?roomScene:level;
+  if(room&&level.userData.companion){
+    level.userData.companion.root.visible=false;
+    level.userData.companion.x=NaN;
+  }
+  let p=parent.userData.companion;
+  if(p&&id!==p.id){disposeGroup(p.root);p=parent.userData.companion=null}
+  if(!id||(room&&id!=='dog'))return;
+  if(!p)p=parent.userData.companion=createCompanion(id,parent);
+  if(player.inCar||inCustody()){
+    p.root.visible=false;p.x=NaN;return;
+  }
+  const layout=layoutNow();
+  const stair=(x,y)=>layout?.levels===2&&x<layout.rail&&y>=-layout.Y;
+  const ground=(x,y)=>stair(x,y)?stairHeight(layout,y):layout?(layout.upper?homeRise:0):floorY(x,y);
+  const free=(x,y)=>room?!roomBlocked(x,y,.27)&&poolDepth(x,y)===0:!blocked(x,y,.23)&&!cars.some(c=>intersectsCar(c,x,y,.13));
+  const a=player.heading;
+  const target={x:player.x+.89*cos(a)-.58*sin(a),y:player.y-.89*sin(a)-.58*cos(a)};
+  if(onStairs()){
+    target.x=layout.rail-.93;
+    target.y=player.y-.85*cos(a);
+  }
+  if(!Number.isFinite(p.x)||dist(p,player)>(room?3:6)||(room&&!free(p.x,p.y))){
+    p.root.visible=false;
+    for(let i=0;i<24;i++){
+      const angle=a+2.12+i*PI/6,r=i<12?1:.64,x=player.x+r*sin(angle),y=player.y+r*cos(angle);
+      if(!free(x,y)||abs(ground(x,y)-floorY(player.x,player.y))>.85)continue;
+      Object.assign(p,{x,y,heading:a});p.root.visible=true;break;
+    }
+    if(!p.root.visible)return;
+  }
+  const d=dist(p,target),run=d>.16?min(8,d*4):0;
+  const angle=atan2(target.x-p.x,target.y-p.y);
+  let moved=0;
+  if(run)for(const offset of [0,.62,-.62,1.24,-1.24]){
+    const x=p.x+sin(angle+offset)*run*dt,y=p.y+cos(angle+offset)*run*dt;
+    if(!free(x,y)||hypot(x-player.x,y-player.y)<.47)continue;
+    p.x=x;p.y=y;moved=run*dt;p.heading=turn(p.heading,angle+offset,damp(13,dt));break;
+  }
+  p.phase+=moved*6;
+  const hop=id==='rabbit',stride=moved?sin(p.phase):0;
+  p.root.position.set(p.x,ground(p.x,p.y)+(stair(p.x,p.y) ? .079:.018),-p.y);p.root.rotation.y=-p.heading;
+  p.body.position.y=abs(stride)*(hop ? .19:.027);
+  for(const [leg,sign] of p.legs)leg.rotation.x=stride*.52*(hop?1:sign);
+  p.tail.rotation.y=sin(clock*(id==='dog'?8:2))*.67;
+  p.head.rotation.y=run?0:sin(clock*1.6)*.32;
+  p.head.rotation.x=.055*sin(clock*3)+stride*.09;
+}
 
 </script>
 <script>
@@ -12144,6 +12487,49 @@ function nearCar() {
     .filter((c) => c.ctrl !== 'cop' && dist(c, player) < 4.4 && abs(c.speed) < 10)
     .sort((a, b) => dist(a, player) - dist(b, player))[0];
 }
+function lockedCar(c){
+  return c.kind==='car' && c.ctrl==='parked' && !c.owned && !c.brokenDoor;
+}
+function breakGameDoor(c,side,seconds=12){
+  c.brokenDoor=side;
+  c.alarmUntil=clock+seconds;
+  c.alarmBeat=-1;
+  const detail=(x,y,z,w,h,d,color)=>{
+    const part=mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:col(color)}),c.body,false);
+    part.position.set(x,y,z);
+    return part;
+  };
+  // Tilt the fracture pattern with the side glass.
+  const glass=new T.Group();
+  c.body.add(glass);
+  glass.position.set(side*.806,1.116,-.246);
+  glass.rotation.z=side*.28;
+  for(let i=0;i<9;i++){
+    const angle=i*TAU/9, length=.12+.08*(i%3)/2;
+    const line=detail(0,0,0,.009,length,.009,0xc0e4ea);
+    glass.add(line);
+    line.position.set(0,cos(angle)*length/2,sin(angle)*length/2);
+    line.rotation.x=angle;
+  }
+  detail(side*.959,.706,.082,.046,.048,.22,0x292a30).rotation.x=.46;
+  c.flashers=[];
+  for(const s of [-1,1])for(const end of [-1,1]){
+    const lamp=detail(s*.79,.698,end*2.206,.17,.106,.065,0xffac20);
+    lamp.visible=false;
+    c.flashers.push(lamp);
+  }
+}
+function tickAlarm(c){
+  if(!c.flashers)return;
+  const left=c.alarmUntil-clock;
+  const beat=floor((12-left)*4);
+  if(left>0&&beat===c.alarmBeat)return;
+  c.alarmBeat=beat;
+  for(const lamp of c.flashers)lamp.visible=left>0&&beat%2===0;
+  if(left<=0){c.flashers=null;return;}
+  const gain=clamp(1-dist(c,player)/50,0,1);
+  if(gain>0)tone(beat%2?730:980,.34,.105*gain,'triangle');
+}
 function enterExitCar() {
   if (room || player.jumpY > 0.01 || player.robbing) return;
   let c = player.inCar;
@@ -12172,7 +12558,14 @@ function enterExitCar() {
   c = nearCar();
   if (!c) return toast('Siirry lähemmäs ajoneuvoa');
   stopMotion();
-  if (c.ctrl === 'ai') wanted();
+  if(lockedCar(c)){
+    const side=(player.x-c.x)*cos(c.heading)-(player.y-c.y)*sin(c.heading);
+    breakGameDoor(c,side>0?1:-1);
+    tone(116,.3,.22,'square');
+    tone(2260,.19,.09,'triangle');
+    wanted();
+    toast('Ovi rikki · Varashälytin käynnistyi!',2400);
+  }else if (c.ctrl === 'ai') wanted();
   stopSkid(c);
   player.inCar = c;
   for (const other of cars) other.preferred = false;
@@ -12573,6 +12966,7 @@ function step(dt) {
     if (room.civic) civicStep(dt);
     return;
   }
+  for(const c of cars)if(c.flashers)tickAlarm(c);
   for (let c of cars) if (c.ctrl === 'ai' || c.ctrl === 'cop') autoStep(c, dt);
   for (let p of peds) walkPed(p, dt);
   updateWanted(dt);
@@ -12728,7 +13122,7 @@ function saveGame() {
     yaw: cam.yaw,
     zoom: cam.dist,
     pitch: cam.pitch,
-    car: c ? { paint: c.paint, kind: c.kind, owned: !!c.owned, ...newRideCondition() } : null,
+    car: c ? { paint: c.paint, kind: c.kind, owned: !!c.owned, brokenDoor:c.brokenDoor, alarmLeft:max(0,(c.alarmUntil||0)-clock), ...newRideCondition() } : null,
     door: room?.b.id ?? null,
     market: !!room?.market,
     storey: (layoutNow()?.penthouse ? 3 : 1) + Number(!!layoutNow()?.upper),
@@ -12920,6 +13314,9 @@ function mount(data, s = null) {
         ? ownedRide(s.car.kind, s.x, s.y, s.heading, 'player')
         : vehicle(s.x, s.y, s.heading, 'player', validPaint(s.car.paint) ? s.car.paint : paints[0]);
   }
+  if(player.inCar&&!owned&&[1,-1].includes(s?.car?.brokenDoor)){
+    breakGameDoor(player.inCar,s.car.brokenDoor,Number.isFinite(s.car.alarmLeft)?clamp(s.car.alarmLeft,0,12):0);
+  }
   cam.yaw = s?.yaw ?? player.heading;
   cam.dist = clamp(s?.zoom ?? 5.25, 2.4, 11);
   cam.pitch = clamp(s?.pitch ?? 0.195, -0.06, 0.78);
@@ -12939,7 +13336,7 @@ function mount(data, s = null) {
   paintNear(player.x, player.y);
   lastMap = -1;
   $('locname').textContent = world.name;
-  $('source').textContent = world.h
+  $('source').textContent = world.fictional ? 'Kuvitteellinen kaupunki · Automaattinen tallennus' : world.h
     ? 'OpenStreetMap · Mapzen-korkeusmalli · Automaattinen tallennus'
     : 'OpenStreetMap · Laskennallinen maasto · Automaattinen tallennus';
   ready = true;
@@ -12958,12 +13355,76 @@ function mount(data, s = null) {
   saveGame();
 }
 // Coordinates are local to the loaded district. North is positive Y.
-const districtOrder = [3, 4, 5, 6, 1, 7, 2, 0];
-function neighbour(dx, dy) {
-  const i = districtOrder.indexOf(presets.indexOf(world));
-  if (i < 0 || (i % 2 + dx) < 0 || (i % 2 + dx) > 1) return null;
-  return presets[districtOrder[i + dx - 2 * dy]] || null;
+// Fictional districts use stable save keys, never sent to map services.
+const newDistricts=[
+  'Lumivaara','Kuusirinne','Kaarila','Tunturila','Hallala','Kivikoski','Saarentaus',
+  'Kultala','Rautala','Kallioharju','Metsälä','Vesilinna','Ruukki','Koivula',
+  'Harjula','Tiililä','Länsikallio','Pajala','Merituuli','Aaltola','Aurinkola','Majakka','Satamala'
+];
+function makeDistrict(name,index){
+  const rand=prng(718203+index*7919),streets=[],houses=[],trees=[],water=[],lots=[],h=[];
+  const terrain=index%5, density=[.58,.71,.87,.94,.65][terrain];
+  const phase=rand()*6.28, amplitude=[17,10,5,3,7][terrain];
+  for(let j=-30;j<=30;j++)for(let i=-30;i<=30;i++)
+    h.push(amplitude*(sin(i*.139+phase)*cos(j*.158)+.24*sin(.27*j+.11*i+phase)));
+  const count=8+2*(index%3),mid=count/2;
+  const nodes=Array.from({length:count+1},(_,x)=>Array.from({length:count+1},(_,y)=>{
+    const bend=(i,j)=>i===0||i===count||i===mid?0:Math.round(15*sin(j*.64+i*.19+phase)+rand()*12-6);
+    return [Math.round((x-mid)*1040/count)+bend(x,y),Math.round((y-mid)*1040/count)+bend(y,x)];
+  }));
+  const names=['Pihlaja','Puro','Aamu','Tähti','Koulu','Kirkko','Kauppa','Ranta','Paja','Kivi','Puisto','Asema','Torni'];
+  for(let i=0;i<=count;i++)for(const north of [true,false]){
+    const line=north?nodes[i]:nodes.map(col=>col[i]);
+    streets.push([i===mid?'primary':i%3?'residential':'secondary',
+      i===mid?(north?'Keskuskatu':'Valtatie'):names[(i+index)%names.length]+(north?'tie':'katu'),line]);
+  }
+  const slots=[[mid,mid],[mid-2,mid+1],[mid+1,mid-2]];
+  let id=700000000+index*10000;
+  for(let i=0;i<count;i++)for(let j=0;j<count;j++){
+    const a=nodes[i][j],b=nodes[i+1][j],c=nodes[i+1][j+1],d=nodes[i][j+1];
+    const point=(u,v)=>[0,1].map(k=>mix(mix(a[k],b[k],u),mix(d[k],c[k],u),v));
+    const lot=slots.findIndex(([x,y])=>x===i&&y===j);
+    if(lot>=0){
+      lots[lot]=[...point(.5,.5),2,streets[2*j+1][1]];
+      continue;
+    }
+    const park=rand()>density;
+    if(park){
+      if(rand()<(terrain===4 ? .78:.27)){
+        const pool=Array.from({length:18},(_,t)=>point(.5+.32*cos(t*TAU/18),.5+.29*sin(t*TAU/18)));
+        water.push([...pool,pool[0]]);
+      }
+      for(let t=0;t<22;t++)trees.push(point(.13+rand()*.74,rand()<.5 ? .14:.86));
+      continue;
+    }
+    const inset=12*count/1040;
+    for(const east of [false,true])for(const north of [false,true]){
+      const w=.13+rand()*.18,depth=.13+rand()*.17;
+      const x=east?1-inset-w:inset,y=north?1-inset-depth:inset;
+      const floors=1+floor(rand()*(terrain===3?14:terrain===0?3:7));
+      houses.push([id++,String(floors),[point(x,y),point(x+w,y),point(x+w,y+depth),point(x,y+depth)]]);
+    }
+    trees.push(point(.5,.5));
+  }
+  return {name,fictional:true,lat:-71-index*.01,lon:-151-index*.01,h,streets,houses,trees,water,lots};
 }
+presets.push(...newDistricts.map(makeDistrict));
+const districtCols=5,districtRows=7;
+const districtOrder=[
+  null,8,9,10,null,
+  11,12,3,4,13,
+  14,15,5,6,16,
+  17,18,1,7,19,
+  20,21,2,0,22,
+  23,24,25,26,27,
+  null,28,29,30,null
+];
+function neighbour(dx,dy){
+  const i=districtOrder.indexOf(presets.indexOf(world));
+  if(i<0||i%districtCols+dx<0||i%districtCols+dx>=districtCols)return null;
+  return presets[districtOrder[i+dx-districtCols*dy]]||null;
+}
+
 function districtEntry(s) {
   const {dx, dy, offset} = s.crossing;
   let best = Infinity, entry = start;
@@ -12990,7 +13451,7 @@ function crossDistrict() {
   if (!permitTravel()) { release(); return true; }
   const car = player.inCar, held = {...keys};
   const s = {crossing: {dx, dy, offset: dx ? player.y : player.x}, zoom: cam.dist, pitch: cam.pitch,
-    car: car && {kind: car.kind, owned: !!car.owned, paint: car.paint}};
+    car: car && {kind: car.kind, owned: !!car.owned, paint: car.paint,brokenDoor:car.brokenDoor,alarmLeft:max(0,(car.alarmUntil||0)-clock)}};
   try {
     mount(target, s);
     if (player.inCar) player.inCar.speed = clamp(car.speed, 0, 10);
@@ -13007,13 +13468,15 @@ function crossDistrict() {
 function drawDistricts() {
   const canvas = $('districts'), c = canvas.getContext('2d');
   c.fillStyle = '#12242e';
-  c.fillRect(0,0,800,1600);
+  c.fillRect(0,0,canvas.width,canvas.height);
+  $('atlas-count').textContent=world.name+' · Vierailtu '+book.visits.length+' / '+presets.length;
   districtOrder.forEach((id,i) => {
+    if(id===null)return;
     const m = presets[id], active = world === m;
     c.save();
-    c.translate(i%2*400+200, floor(i/2)*400+200);
+    c.translate(i%districtCols*400+200, floor(i/districtCols)*400+200);
     c.beginPath(); c.rect(-198,-198,396,396); c.clip();
-    c.fillStyle = active ? '#34665b' : '#263f43';
+    c.fillStyle = active ? '#34665b' : !m.fictional?'#295067':['#28463d','#384747','#454c3f','#48424b','#22444c'][id%5];
     c.fillRect(-200,-200,400,400);
     c.save(); c.scale(0.4,-0.4);
     for (const g of m.water || []) {
@@ -13021,9 +13484,9 @@ function drawDistricts() {
     }
     for (const [type,,g] of m.streets) canvasLine(c,g,roadWidth(type)*0.82,'#a1bcc588');
     c.restore();
-    c.fillStyle='#081522dc'; c.fillRect(-198,121,396,77);
-    c.textAlign='center'; c.font='bold 43px system-ui';
-    c.fillStyle=active?'#84ffce':'#f1f7fa'; c.fillText(m.name,0,175);
+    c.fillStyle='#081522dc'; c.fillRect(-198,92,396,106);
+    c.textAlign='center'; c.font='bold 55px system-ui';
+    c.fillStyle=active?'#84ffce':'#f1f7fa'; c.fillText(m.name,0,164,374);
     if (active) {
       c.strokeStyle='#80ffca'; c.lineWidth=10; c.strokeRect(-195,-195,390,390);
       c.beginPath(); c.arc(clamp(player.x*.4,-178,178),clamp(-player.y*.4,-178,178),14,0,2*PI);
@@ -13034,7 +13497,7 @@ function drawDistricts() {
 }
 $('districts').onclick = e => {
   const r = e.currentTarget.getBoundingClientRect();
-  const i = floor(2*(e.clientX-r.left)/r.width)+2*floor(4*(e.clientY-r.top)/r.height);
+  const i = floor(districtCols*(e.clientX-r.left)/r.width)+districtCols*floor(districtRows*(e.clientY-r.top)/r.height);
   const target = presets[districtOrder[i]];
   if (target === world) resume();
   else if (target) travel(target.name);
@@ -13067,6 +13530,7 @@ function openMenu(dest) {
   }
 }
 function resume() {
+  $('home-activity').hidden=true;
   $('lift-panel').hidden=true;
   hideGallery();
   closeComputer();
@@ -13275,8 +13739,11 @@ function readBook(src = {}) {
   if (!['auto', 'sun', 'rain', 'fog'].includes(prefs.weather)) prefs.weather = 'sun';
   const strings = (k, n) =>
     Array.isArray(src[k]) ? src[k].filter((v) => typeof v === 'string' && v.length < 160).slice(0, n) : [];
-  const towns = (k) => [...new Set(strings(k, 8).filter((v) => presets.some((m) => m.name === v)))];
+  const towns = (k) => [...new Set(strings(k, presets.length).filter((v) => presets.some((m) => m.name === v)))];
+  const clothes=clothingRack.filter(x=>Array.isArray(src.clothes)&&src.clothes.includes(x.id)).map(x=>x.id);
   book = {
+    pets:readCompanions(src.pets),
+    clothes,
     prefs,
     dispute: readDispute(src.dispute),
     arcade: readArcade(src.arcade),
@@ -13313,7 +13780,7 @@ function readBook(src = {}) {
       .slice(0, 40),
     best: contracts.map((_, i) => validStat(src.best?.[i])),
     perks: strings('perks', 6),
-    look: cleanLook(src.look),
+    look: cleanLook(src.look,clothes),
     jacket: validPaint(src.jacket) ? src.jacket : null,
     primary: typeof src.primary === 'string' ? src.primary : '',
     decor: {},
@@ -13346,6 +13813,7 @@ function readBook(src = {}) {
     if (v)
       book.decor[key] = {
         name: typeof v.name === 'string' ? v.name.slice(0, 24) : '',
+        fireOff: v.fireOff===true,
         tone: validPaint(v.tone) ? v.tone : null,
         studio: floor(validStat(v.studio, 3)),
         accent: studioColors.some((a) => a[1] === v.accent) ? v.accent : null,
@@ -13614,7 +14082,7 @@ function trackStep(dt, dx) {
     stamp = null;
     book.xp += 45;
     note('Kaupunkimerkki löytyi');
-    toast('Kaupunkimerkki · ' + book.coins.length + '/8 · +45 XP');
+    toast('Kaupunkimerkki · ' + book.coins.length + '/'+presets.length+' · +45 XP');
     saveGame();
   }
   if (guide?.kind === 'pin' && dist(guide.target, player) < 3) {
@@ -13633,6 +14101,8 @@ const awards = () => [
   ['Kotiseutu', property.homes.length, 1, 95],
   ['Matkapassi', book.visits.length, 8, 350],
   ['Koko sarja', book.coins.length, 8, 750],
+  ['Kaikki kaupungit',book.visits.length,presets.length,1200],
+  ['Merkkimestari',book.coins.length,presets.length,2000],
   ['Jokapaikanhöylä', book.best.filter(Boolean).length, contracts.length, 600],
 ];
 function claim(i) {
@@ -16037,8 +16507,143 @@ const looks = {
   bag: ['Reppu', 0x171e2b],
 };
 const haircuts = { cap: 'Lippis', short: 'Lyhyt', curly: 'Kiharat', bun: 'Nuttura', tail: 'Ponnari' };
-function cleanLook(src) {
+const clothingRack = [
+  ['puffer','jacket','Toppatakki',95,0xb32d45,0x331627],
+  ['sail','jacket','Raitapaita',32,0x19304e,0xffefd5],
+  ['tank','jacket','Hihaton paita',18,0x277850,0xeaffd6],
+  ['blazer','jacket','Pikkutakki',85,0x22304a,0xfffbef],
+  ['pilot','jacket','Lentäjäntakki',105,0x683f31,0xffddb1],
+  ['fleece','jacket','Fleece',52,0x337c87,0x132c42],
+  ['rain','jacket','Sadetakki',65,0xffbe24,0x41494b],
+  ['varsity','jacket','College-takki',74,0x8b243c,0xffefcf],
+  ['cargo','pants','Reisitaskuhousut',55,0x687450,0x39402e],
+  ['wide','pants','Leveät farkut',46,0x46628c,0xabbad5],
+  ['capri','pants','Caprihousut',32,0xc8b395,0x755547],
+  ['ski','pants','Lasketteluhousut',72,0xed6127,0x293449],
+  ['sport','pants','Pelishortsit',24,0x9e233d,0xffe6bf],
+  ['work','pants','Työhousut',49,0x303948,0xe0f559],
+  ['rubber','shoes','Kumisaappaat',35,0x394f37,0xf5c03a],
+  ['hike','shoes','Vaelluskengät',62,0x985938,0xf8d697],
+  ['high','shoes','Varsitennarit',48,0xb52842,0xfff8ee],
+  ['snow','shoes','Karvasaappaat',70,0x88604e,0xffeed9],
+  ['runner','shoes','Juoksukengät',42,0x244587,0x39fbd2],
+  ['hood','jacket','Huppari',45,0x743c99,0xffeed9],
+  ['coat','jacket','Pitkä takki',90,0xbc895a,0x523626],
+  ['tee','jacket','T-paita',20,0x238886,0xd7faf4],
+  ['shorts','pants','Shortsit',30,0x234579,0x91ceff],
+  ['meri','jacket','Saaristo',55,0x174369,0xf6e9ce],
+  ['palo','jacket','Revontuli',80,0x532394,0x45ebbf],
+  ['ralli','jacket','Ralli',110,0xb51e32,0x181a24],
+  ['kulta','jacket','Yökulta',195,0x171622,0xf0ad41],
+  ['farkku','pants','Vaalea denim',35,0x6182a0,0x334a6a],
+  ['metsä','pants','Havu',45,0x46593d,0x212e2a],
+  ['juoksu','pants','Sprintti',60,0x242434,0xeb5941],
+  ['lumi','pants','Tunturi',85,0xf0eada,0x8294aa],
+  ['tossu','shoes','Minttu',25,0x2aab93,0xfff3dd],
+  ['katu','shoes','Kortteli',40,0xb52f33,0xffffff],
+  ['taivas','shoes','Pilvi',50,0xfafafa,0x489de2],
+  ['ilta','shoes','Neon',75,0x241d37,0xf944ad],
+  ['beanie','hat','Pipo',15,0x296281,0x296281],
+  ['pom','hat','Tupsupipo',22,0xc73149,0xffefd7],
+  ['bucket','hat','Kalastajahattu',28,0x667847,0x394123],
+  ['fedora','hat','Lierihattu',48,0xb47c51,0x412624],
+  ['beret','hat','Baskeri',32,0xae203b,0x261423],
+  ['backcap','hat','Lippis takaperin',19,0x1e2947,0xf4cb57],
+].map(([id,slot,title,price,base,trim])=>({id,slot,title,price,base,trim}));
+function clothingShop(fields,draft,draw){
+  const title=ui(fields,'h2');
+  const tabs=row(fields),list=ui(fields,'div'),summary=ui(fields,'p');
+  list.style.cssText='max-height:min(32vh,246px);overflow-y:auto;padding-right:6px;scrollbar-color:#77d7bf #132634';
+  const colors=row(fields);
+  const picker=ui(colors,'input');
+  picker.type='color';
+  picker.id='wear-color';
+  picker.setAttribute('aria-label','Vaatteen pääväri');
+  picker.oninput=()=>dye(parseInt(picker.value.slice(1),16));
+  for(const hex of ['202535','faf3db','d73648','ffab22','25ad80','3583ed','945ad7']){
+    const b=btn(colors,'',()=>dye(parseInt(hex,16)));
+    b.style.cssText='background:#'+hex+';width:23px;height:23px;border:1px solid #fff6;padding:0;border-radius:50%';
+    b.setAttribute('aria-label','Väri #'+hex);
+  }
+  btn(colors,'Alkuperäinen',()=>dye(selected.base));
+  function dye(value){
+    if(!selected.id)return;
+    draft.dyes[selected.id]=value;
+    updateOffer(selected);
+  }
+  const buy=btn(fields,'',purchase,false,'positive');
+  buy.id='wear-buy';
+  const status=ui(fields,'p');
+  status.setAttribute('role','status');
+  btn(fields,'Valmis',()=>resume());
+  let slot='jacket', selected;
+  for(const [key,label] of Object.entries({jacket:'Yläosat',pants:'Housut',shoes:'Kengät',hat:'Päähineet'})){
+    const tab=btn(tabs,label,()=>{slot=key;list.scrollTop=0;refresh()});
+    tab.dataset.slot=key;
+  }
+  function refresh(message=''){
+    title.textContent='Vaatekauppa · '+player.money+' €';
+    for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.slot===slot));
+    list.replaceChildren();
+    const items=clothingRack.filter(x=>x.slot===slot);
+    items.push({id:'',title:'Oma perusasu',price:0});
+    const current=book.look.worn[slot]||'';
+    for(const x of items){
+      const owned=!x.id||book.clothes.includes(x.id);
+      const b=btn(list,x.title+' · '+(current===x.id?'Päällä':owned?'Omistat':x.price+' €'),()=>preview(x));
+      b.dataset.wear=x.id;
+      b.style.cssText='display:block;width:100%;margin:5px 0;text-align:left';
+      if(x.id){
+        const swatch=document.createElement('span');
+        const hex=n=>'#'+n.toString(16).padStart(6,'0');
+        swatch.style.cssText='display:inline-block;width:28px;height:14px;border:1px solid #ffffff66;border-radius:4px;margin-right:10px;background:linear-gradient(115deg,'+hex(x.base)+' 60%,'+hex(x.trim)+' 60%)';
+        b.prepend(swatch);
+      }
+    }
+    preview(items.find(x=>x.id===current));
+    status.textContent=message;
+  }
+  function preview(x){
+    selected=x;
+    draft.worn={...book.look.worn,[slot]:x.id};
+    for(const b of list.children)b.setAttribute('aria-pressed',String(b.dataset.wear===x.id));
+    draft.dyes={...book.look.dyes};
+    updateOffer(x);
+  }
+  function updateOffer(x){
+    colors.style.display=x.id?'flex':'none';
+    const color=draft.dyes[x.id]??x.base;
+    if(x.id)picker.value='#'+color.toString(16).padStart(6,'0');
+    const on=(book.look.worn[slot]||'')===x.id;
+    const wearing=on&&color===(book.look.dyes[x.id]??x.base);
+    const cost=book.clothes.includes(x.id)?0:x.price;
+    summary.textContent=wearing?'Valitse vaate sovitettavaksi.': 'Sovituksessa · '+x.title;
+    buy.disabled=wearing||cost>player.money;
+    buy.textContent=wearing?'Päällä':on?'Tallenna väri maksutta':cost>player.money?'Puuttuu '+(cost-player.money)+' €':cost?'Osta ja pue · '+cost+' €':'Pue ilmaiseksi';
+    status.textContent='';
+    draw();
+  }
+  function purchase(){
+    const {id,price}=selected;
+    if(id&&!book.clothes.includes(id)){
+      if(player.money<price)return;
+      player.money-=price;
+      book.clothes.push(id);
+    }
+    book.look.worn={...draft.worn};
+    book.look.dyes={...draft.dyes};
+    applyJacket();
+    updateJournalBalance();
+    refresh(saveGame()?selected.title+' puettu ja tallennettu.':'Vaate puettu. Tallennus estetty.');
+  }
+  refresh();
+}
+function cleanLook(src,owned=book?.clothes||[]) {
+  const worn={};
+  for(const x of clothingRack)if(owned.includes(x.id)&&src?.worn?.[x.slot]===x.id)worn[x.slot]=x.id;
   const out = {
+    worn,
+    dyes:Object.fromEntries(owned.filter(id=>validPaint(src?.dyes?.[id])).map(id=>[id,src.dyes[id]])),
     cut: Object.hasOwn(haircuts, src?.cut) ? src.cut : 'cap',
     pose: Number.isInteger(src?.pose) && src.pose >= 0 && src.pose < 5 ? src.pose : 0,
     pack: src?.pack !== false,
@@ -16072,6 +16677,9 @@ function makeStyle(rig) {
         // The eyes and the cap use the same dark colour in the GLB.
         const eye = ink && pos.getY(i) < 0.008 && pos.getZ(i) < -0.082;
         if ((ink || denim) && !eye) {
+          // The original cap shares the head mesh. Shift only its vertices once.
+          const capY=pos.getY(i);
+          pos.setY(i,capY-.018*clamp((.138-capY)/.072,0,1));
           part = 'hat';
           shade = ink ? 1 : 1.55;
           remove = true;
@@ -16141,19 +16749,204 @@ function makeStyle(rig) {
   add('glasses', 0, 0.011, -0.107, 0.023, 0.005, 0.005, frame);
   return { groups, hair, extras };
 }
+// Build each garment once per rig. Joint-local lengths are in metres.
+function fitGarments(rig,style,look){
+  const models=style.garments??={};
+  for(const item of clothingRack){
+    const id=item.id;
+    if(['meri','palo','ralli','kulta','farkku','metsä','juoksu','lumi','tossu','katu','taivas','ilta'].includes(id))continue;
+    const on=look.worn?.[item.slot]===id;
+    if(models[id]){
+      for(const o of models[id])o.visible=on;
+      if(on)style.fabrics[id].color.copy(col(look.dyes?.[id]??item.base));
+      continue;
+    }
+    if(!on)continue;
+    const pieces=models[id]=[];
+    const cloth=new T.MeshLambertMaterial({color:col(item.base),side:T.DoubleSide});
+    (style.fabrics??={})[id]=cloth;
+    cloth.color.copy(col(look.dyes?.[id]??item.base));
+    const edge=new T.MeshLambertMaterial({color:col(item.trim)});
+    function part(joint,geo,x,y,z,w,h,d,m=cloth){
+      const o=mesh(geo,m,rig.parts[joint],false);
+      o.position.set(x,y,z);
+      o.scale.set(w,h,d);
+      pieces.push(o);
+      return o;
+    }
+    const puff=(...a)=>part(a.shift(),new T.SphereGeometry(1,20,14),...a);
+    const band=(...a)=>part(a.shift(),new T.CylinderGeometry(1,1,1,24),...a);
+    const box=(...a)=>part(a.shift(),new T.BoxGeometry(1,1,1),...a);
+    const torso=(y,h,m=cloth)=>band('chest',0,y,0,.196,h,.161,m);
+    if(item.slot==='hat'){
+      if(id==='beanie'||id==='pom'){
+        puff('head',0,.104,0,.127,.106,.133);
+        band('head',0,.079,0,.131,.05,.139,id==='pom'?edge:cloth);
+        if(id==='pom')puff('head',0,.219,0,.046,.048,.046,edge);
+      }
+      if(id==='bucket'||id==='fedora'){
+        const bucket=id==='bucket';
+        part('head',new T.CylinderGeometry(.104,.128,.116,28),0,.136,0,1,1,1.08);
+        band('head',0,.103,0,.13,.033,.141,edge);
+        part('head',new T.CylinderGeometry(.13,bucket ? .167 : .193,bucket ? .059 : .015,32),0,.075,0,1,1,1.07);
+      }
+      if(id==='beret'){
+        band('head',0,.072,0,.12,.028,.132,edge);
+        puff('head',.025,.122,0,.151,.066,.148).rotation.z=-.19;
+        puff('head',.02,.185,0,.012,.013,.012);
+      }
+      if(id==='backcap'){
+        puff('head',0,.097,0,.121,.101,.13);
+        puff('head',0,.062,.133,.107,.013,.097);
+        band('head',0,.069,0,.124,.023,.132,edge);
+      }
+      // Keep the brim just above the eyebrows, including the sloping bucket brim.
+      const drop={beanie:.028,pom:.028,bucket:.022,fedora:.043,beret:.036,backcap:.035}[id]??0;
+      for(const piece of pieces)piece.position.y-=drop;
+      continue;
+    }
+    if(id==='puffer'){
+      band('chest',0,.218,0,.204,.453,.178);
+      for(let j=0;j<5;j++)puff('chest',0,.035+j*.094,0,.224,.096,.194);
+      box('chest',0,.22,-.195,.019,.48,.012,edge);
+    }
+    if(id==='sail')for(let j=0;j<6;j++)torso(.033+j*.068,.025,edge);
+    if(id==='tank')torso(.015,.032,edge);
+    if(id==='blazer'){
+      part('chest',new T.CylinderGeometry(.104,.005,.235,3),0,.333,-.153,1,1,.21,edge);
+      for(let j=0;j<3;j++)puff('chest',0,.186-j*.069,-.151,.011,.011,.012,edge);
+    }
+    if(id==='pilot'){
+      puff('chest',0,.444,0,.2,.068,.168,edge);
+      box('chest',0,.183,-.155,.017,.441,.012,edge);
+      torso(.005,.055,edge);
+    }
+    if(id==='fleece'){
+      band('chest',0,.451,0,.145,.105,.15,edge);
+      box('chest',.069,.287,-.151,.097,.106,.019,edge);
+      box('chest',.069,.305,-.163,.086,.009,.005);
+    }
+    if(id==='rain'){
+      part('hips',new T.CylinderGeometry(.192,.217,.22,28),0,-.013,0,1,1,.81);
+      puff('chest',0,.435,.144,.203,.176,.129);
+      for(let j=0;j<7;j++)puff('chest',0,.376-j*.078,-.16,.012,.012,.02,edge);
+    }
+    if(id==='varsity'){
+      torso(.01,.048,edge);
+      torso(.01,.015);
+      box('chest',.077,.292,-.161,.055,.076,.009,edge).rotation.z=.15;
+    }
+    for(const s of [-1,1]){
+      const side=s<0?'l':'r',arm=side+'Arm',elbow=side+'Elbow',leg=side+'Leg',shin=side+'Knee',foot=side+'Foot';
+      if(id==='puffer')for(let j=0;j<6;j++)puff(j<3?arm:elbow,0,-.018-j%3*.1,0,.088,.092,.093);
+      if(id==='sail')for(let j=0;j<5;j++)band(j<3?arm:elbow,0,-.058-j%3*.087,0,j<3?.076:.063,.024,j<3?.081:.069,edge);
+      if(id==='tank')band(arm,0,.004,0,.081,.036,.087,edge);
+      if(id==='blazer')box('chest',s*.082,.328,-.166,.047,.236,.02).rotation.z=-s*.48;
+      if(id==='pilot'||id==='rain'||id==='varsity')band(elbow,0,-.205,0,.062,.047,.069,id==='varsity'?cloth:edge);
+      if(id==='cargo'){
+        box(leg,s*.071,-.201,-.033,.079,.153,.144);
+        box(leg,s*.072,-.146,-.035,.088,.045,.151,edge);
+      }
+      if(id==='wide'){
+        band(leg,0,-.198,0,.099,.462,.119);
+        band(shin,0,-.184,0,.099,.419,.126);
+        band(shin,0,-.383,0,.1,.036,.127,edge);
+      }
+      if(id==='capri'){
+        band(shin,0,-.084,0,.074,.206,.091);
+        band(shin,0,-.176,0,.076,.035,.092,edge);
+      }
+      if(id==='ski'){
+        band(shin,0,-.175,0,.09,.43,.115);
+        puff(shin,0,-.018,-.091,.077,.112,.04,edge);
+      }
+      if(id==='sport'){
+        band(leg,0,-.106,0,.102,.292,.121);
+        box(leg,s*.088,-.106,-.04,.025,.296,.028,edge);
+        band(leg,0,-.241,0,.104,.026,.122,edge);
+      }
+      if(id==='work'){
+        box(shin,0,-.018,-.083,.116,.141,.032);
+        for(const y of [-.23,-.29])band(shin,0,y,0,.069,.028,.075,edge);
+      }
+      if(item.slot==='shoes'){
+        const h={rubber:.335,hike:.119,high:.093,snow:.223,runner:.05}[id];
+        band(shin,0,-.427+h/2,0,.077,h,.09);
+        band(shin,0,-.43+h,0,.081,.023,.093,edge);
+        if(id==='snow')puff(shin,0,-.21,0,.102,.059,.112,edge);
+        if(id==='high')puff(foot,0,-.012,-.151,.07,.044,.067,edge);
+        if(id==='runner')box(foot,s*.063,0,-.093,.012,.025,.116,edge).rotation.x=.31;
+        if(['runner','high','hike'].includes(id))for(let j=0;j<4;j++)box(foot,0,.057-.009*j,-.06-.021*j,.087,.014,.011,edge).rotation.y=(j%2?1:-1)*.19;
+      }
+    }
+    if(id==='hood'){
+      puff('chest',0,.447,.113,.208,.153,.127);
+      const rim=part('chest',new T.TorusGeometry(.144,.049,12,32),0,.46,.014,1,.84,1);
+      rim.rotation.x=1.29;
+      puff('chest',0,.106,-.128,.137,.065,.028);
+      band('chest',0,.024,0,.184,.049,.153);
+    }
+    if(id==='coat'){
+      part('hips',new T.CylinderGeometry(.194,.234,.365,36,1,true,Math.PI+.14,TAU-.28),0,-.077,0,1,1,.82);
+      band('hips',0,.098,0,.201,.037,.164,edge);
+      for(let i=0;i<5;i++)puff('hips',-.054,.32-i*.11,-.158-i*.006,.011,.011,.009,edge);
+    }
+    for(const s of [-1,1]){
+      const side=s<0?'l':'r';
+      if(id==='hood'){
+        band('chest',s*.048,.323,-.161,.006,.173,.006,edge).rotation.z=s*.07;
+        puff('chest',s*.055,.236,-.161,.009,.014,.009,edge);
+        band(side+'Elbow',0,-.219,0,.059,.046,.062,edge);
+      }
+      if(id==='coat'){
+        part('chest',new T.BoxGeometry(1,1,1),s*.072,.328,-.151,.066,.247,.023,edge).rotation.z=-s*.49;
+        band(side+'Elbow',0,-.204,0,.063,.029,.065,edge);
+      }
+      if(id==='shorts'){
+        band(side+'Leg',0,-.135,0,.101,.38,.119);
+        band(side+'Leg',0,-.316,0,.102,.022,.12,edge);
+      }
+      if(id==='tee'){
+        puff(side+'Arm',0,.001,0,.082,.08,.09);
+        band(side+'Arm',0,-.056,0,.081,.179,.088);
+        band(side+'Arm',0,-.143,0,.082,.021,.089,edge);
+      }
+    }
+  }
+}
 function stylePerson(rig, look, jacket) {
   const style = (rig.style ??= makeStyle(rig));
+  fitGarments(rig,style,look);
   const palette = { ...look, jacket };
   for (const k in looks) palette[k] = validPaint(palette[k]) ? col(palette[k]) : null;
+  const trims={};
+  for(const x of clothingRack)if(look.worn?.[x.slot]===x.id){
+    palette[x.slot]=col(look.dyes?.[x.id]??x.base);
+    if(!style.garments[x.id])trims[x.slot]=col(x.trim);
+  }
   for (const { g, c, mask, name, original, clipped } of style.groups) {
+    const sleeve=look.worn?.jacket==='varsity'&&(name.endsWith('Arm')||name.endsWith('Elbow'))?col(0xffefcf):null;
     for (const [i, part, shade, r, v, b] of mask) {
-      const tint = palette[part];
+      const bare=(look.worn?.jacket==='tank' && (name.endsWith('Arm')||name.endsWith('Elbow'))) ||
+        (look.worn?.pants==='capri' && name.endsWith('Knee')) ||
+        (look.worn?.pants==='sport' && (name.endsWith('Knee')||(name.endsWith('Leg')&&g.attributes.position.getY(i)<-.15))) ||
+        (look.worn?.pants==='shorts' && (name.endsWith('Knee')||(name.endsWith('Leg')&&g.attributes.position.getY(i)<-.24))) ||
+        (look.worn?.jacket==='tee' && (name.endsWith('Elbow')||(name.endsWith('Arm')&&g.attributes.position.getY(i)<-.09)));
+      if(bare && (part==='pants'||part==='jacket')){
+        const skin=palette.skin||col(looks.skin[1]);
+        c.setXYZ(i,skin.r,skin.g,skin.b);
+        continue;
+      }
+      const accent=trims[part];
+      const pos=g.attributes.position;
+      const contrast=accent && (part==='jacket'?name.endsWith('Arm'):part==='pants'?abs(pos.getX(i))>.056:pos.getZ(i)<-.09);
+      const tint = sleeve&&part==='jacket'?sleeve:contrast?accent:palette[part];
       if (tint) c.setXYZ(i, tint.r * shade, tint.g * shade, tint.b * shade);
       else c.setXYZ(i, r, v, b);
     }
     c.needsUpdate = true;
     if (clipped.length) {
-      const hide = name === 'head' ? look.cut !== 'cap' : !look.pack;
+      const hide = name === 'head' ? !!look.worn?.hat || look.cut !== 'cap' : !look.pack;
       // Preserve the GLB index buffer allocation while changing triangle count.
       g.index.array.set(hide ? clipped : original);
       g.index.needsUpdate = true;
@@ -16163,7 +16956,7 @@ function stylePerson(rig, look, jacket) {
   style.hair.color.copy(palette.hair || col(looks.hair[1]));
   for (const [tag, items] of Object.entries(style.extras))
     for (const o of items)
-      o.visible = tag === 'glasses' ? look.glasses : tag === 'base' ? look.cut !== 'cap' : tag === look.cut;
+      o.visible = tag === 'glasses' ? look.glasses : !look.worn?.hat && (tag === 'base' ? look.cut !== 'cap' : tag === look.cut);
 }
 function applyJacket() {
   stylePerson(player, book.look, book.jacket);
@@ -16176,7 +16969,7 @@ function disposeFitting() {
     closeFitting = null;
   }
 }
-function openFitting() {
+function openFitting(shop=false) {
   if (!ready || inCustody()) return;
   if (!paused) openBook('stuff');
   disposeFitting();
@@ -16218,7 +17011,7 @@ function openFitting() {
     stylePerson(sample, draft, draft.jacket);
     sample.g.rotation.y = angle;
     eye.position.set(0, portrait ? 1.63 : 1.14, portrait ? 1.1 : 3.49);
-    eye.lookAt(0, portrait ? 1.52 : 0.92, 0);
+    eye.lookAt(0, portrait ? 1.57 : 0.92, 0);
     const old = renderer.getRenderTarget(),
       color = renderer.getClearColor(new T.Color()),
       alpha = renderer.getClearAlpha();
@@ -16263,6 +17056,15 @@ function openFitting() {
     angle += PI / 4;
     draw();
   }).setAttribute('aria-label', 'Käännä oikealle');
+  $('dialog').scrollTop=0;
+  if(shop===true)return clothingShop(fields,draft,draw);
+  draft.worn={...draft.worn};
+  draft.dyes={...draft.dyes};
+  function paintLook(key,value){
+    const id=draft.worn[key];
+    if(id)draft.dyes[id]=value;
+    else draft[key]=value;
+  }
   ui(fields, 'h2', 'Oma hahmo');
   const label = ui(fields, 'input');
   label.id = 'hero-name';
@@ -16277,6 +17079,7 @@ function openFitting() {
   const cutButtons = {};
   for (const [key, title] of Object.entries(haircuts))
     cutButtons[key] = btn(cuts, title, () => {
+      delete draft.worn.hat;
       draft.cut = key;
       sync();
     });
@@ -16302,7 +17105,7 @@ function openFitting() {
           : swatches;
     for (const value of colors) {
       const chip = btn(line, '', () => {
-        draft[key] = value;
+        paintLook(key,value);
         sync();
       });
       chip.style.background = '#' + value.toString(16).padStart(6, '0');
@@ -16313,7 +17116,7 @@ function openFitting() {
     input.id = 'look-' + key;
     text.htmlFor = input.id;
     input.oninput = () => {
-      draft[key] = parseInt(input.value.slice(1), 16);
+      paintLook(key,parseInt(input.value.slice(1),16));
       draw();
     };
   }
@@ -16322,15 +17125,16 @@ function openFitting() {
     pack.setAttribute('aria-pressed', String(draft.pack));
     shades.setAttribute('aria-pressed', String(draft.glasses));
     for (const [k, input] of Object.entries(inputs))
-      input.value = '#' + (draft[k] ?? looks[k][1]).toString(16).padStart(6, '0');
+      input.value = '#' + (draft.dyes[draft.worn[k]] ?? clothingRack.find(x=>x.id===draft.worn[k])?.base ?? draft[k] ?? looks[k][1]).toString(16).padStart(6, '0');
     draw();
   }
   btn(fields, 'Palauta alkuperäinen', () => {
-    draft = cleanLook(null);
+    draft = {...cleanLook(null),dyes:{...book.look.dyes}};
     label.value = '';
     sync();
   });
   const actions = row(root);
+  btn(actions, 'Vaatekauppa',()=>openFitting(true));
   btn(actions, 'Peruuta', () => showPage('stuff'));
   btn(
     actions,
@@ -16596,6 +17400,12 @@ function openBook(name = pageName) {
   $('journal').hidden = false;
   showPage(name);
 }
+function updateJournalBalance() {
+  $('jstats').textContent =
+    (book.look.name ? book.look.name + '   ·   ' : '') +
+    world.name + '   ·   ' + player.money.toLocaleString('fi-FI') +
+    ' €   ·   Taso ' + (1 + floor(book.xp / 200));
+}
 function showPage(name) {
   disposeFitting();
   pageName = name;
@@ -16609,13 +17419,7 @@ function showPage(name) {
     b.setAttribute('aria-pressed', String(k === name));
     b.id = 'tab-' + k;
   }
-  $('jstats').textContent =
-    (book.look.name ? book.look.name + '   ·   ' : '') +
-    world.name +
-    '   ·   ' +
-    player.money.toLocaleString('fi-FI') +
-    ' €   ·   Taso ' +
-    (1 + floor(book.xp / 200));
+  updateJournalBalance();
   ({
     jobs: workPage,
     atlas: atlasPage,
@@ -21747,7 +22551,7 @@ function openPhone(app = '', more = false) {
     native(() => {
       openShop();
       if (level.userData.lots.length) plotShop();
-      else shopNote('Valitse Matkusta-valikosta jokin kahdeksasta valmiista kaupungista.');
+      else shopNote('Valitse Matkusta-valikosta jokin 31 valmiista kaupungista.');
     }),
   );
   icon('garage', 'Talli', '#475abb', 'M3 17h18v-6l-3-6H6l-3 6zM3 11h18M6 14h2M16 14h2M5 17v3M19 17v3');
@@ -23814,6 +24618,10 @@ addEventListener('keydown', (e) => {
       keys[e.code] = true;
     return;
   }
+  if (homeNow() && !finder.open && !player.robbing && !player.jumpY) {
+    if (e.code==='F4') { e.preventDefault(); return homeGuide(); }
+    if (e.code==='KeyE') return useActivity();
+  }
   if (e.code === 'F3' && room?.plan?.villa) { e.preventDefault(); mansionLift(); return; }
   if (e.code === 'F2') { e.preventDefault(); cycleView(); return; }
   if (activeDispute() && ['Enter', 'Digit4', 'Digit5', 'Digit6', 'KeyR', 'KeyG'].includes(e.code)) return;
@@ -24015,6 +24823,7 @@ function updateHUD() {
           ? 'Lähikauppa'
           : room.civic
             ? publicSites[room.civic].name
+            : layoutNow()?.upper && player.y < -layoutNow().Y ? 'Parvekkeella'
             : layoutNow()?.penthouse ? (layoutNow().upper ? '4. kerros' : '3. kerros')
             : room.plan?.floors === 2
               ? onStairs()
@@ -24075,6 +24884,7 @@ function frame(t) {
   if (!room && max(abs(player.x), abs(player.y)) < 465) edgeReady = true;
   if (!player.inCar) pose(player, player.speed, dt);
   tickEntrance(dt);
+  followCompanion(dt);
   if (!room) {
     paintNear(player.x, player.y);
     for (let p of peds) {

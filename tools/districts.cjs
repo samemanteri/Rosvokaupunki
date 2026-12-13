@@ -12,7 +12,7 @@ const assert=require('node:assert/strict');
  await p.locator('#districts').screenshot({path:'tasks/iso-kartta/after/map.png'});
  await p.keyboard.press('Escape');
  await p.keyboard.press('e');await p.waitForFunction(()=>player.inCar!==null);
- assert.equal(await p.evaluate(()=>neighbour(0,-1)),null);
+ assert.equal(await p.evaluate(()=>presets.indexOf(neighbour(0,-1))),26);
  for(const [x,y,id] of [[-491,0,2],[0,491,1],[491,0,7],[0,491,6],[-491,0,5],[0,491,3],[491,0,4]]){
  const state=await p.evaluate(([x,y])=>{
  Object.assign(player,{x,y});Object.assign(player.inCar,{x,y});
@@ -25,7 +25,7 @@ const assert=require('node:assert/strict');
  assert.ok(await p.evaluate(()=>world===presets[4] && !!player.inCar));
  await p.keyboard.press('m');
  const r=await p.locator('#districts').boundingBox();
- await p.mouse.click(r.x+r.width*.75,r.y+r.height*.86);
+ await p.mouse.click(r.x+r.width*.7,r.y+r.height*4.5/7);
  await p.waitForFunction(()=>world===presets[0]&&!paused);
  assert.deepEqual(errors,[]);console.log('OK');
  }finally{await browser.close()}

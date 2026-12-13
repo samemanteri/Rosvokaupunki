@@ -233,6 +233,11 @@ function leaveRoom(persist = true) {
   if (inCustody()) return lockedNotice();
   if (!room) return;
   lastSeen = clock;
+  if(room.shell){
+    room.shell.visible=true;
+    level.position.set(0,0,0);
+    level.rotation.set(0,0,0);
+  }
   level.visible = true;
   level.add(player.group);
   Object.assign(player, exitSpot);

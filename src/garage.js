@@ -179,6 +179,8 @@ function showOffers(message = '') {
     return card;
   }
   button(root, 'Lähikauppa · Ruoka ja eväät', marketPage, 'buy').id = 'grocery';
+  button(root,'Vaatekauppa · Sovita ja osta',()=>{resume();openFitting(true)},'buy').id='clothes-shop';
+  button(root,'Lemmikkikauppa · Koira, kissa ja kani',()=>petShop(),'buy').id='pet-shop';
   if (homeNow()) studioCard(article);
   const areas = level.userData.lots;
   const plots = article(
@@ -188,7 +190,7 @@ function showOffers(message = '') {
   if (areas.length) {
     el(plots, 'p', 'Osta tontti alkaen 120 € ja valitse 66 talomallista. Luksus · kuusi nelikerroksista jättikartanoa, joissa on autotalli ja valmis striimaamo.');
     button(plots, 'Selaa tontteja ja taloja', plotShop, 'buy').id = 'lot-shop';
-  } else el(plots, 'p', 'Tontteja voi ostaa kahdeksassa valmiissa kaupungissa.');
+  } else el(plots, 'p', 'Tontteja voi ostaa kaikissa 31 kaupungissa.');
   const gear = article('Sorkkarauta', property.crowbar ? '✓ Omistuksessa' : crowbarPrice + ' €');
   gear.id = 'crowbar';
   if (!property.crowbar) {

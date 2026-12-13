@@ -141,7 +141,7 @@ function openPhone(app = '', more = false) {
     native(() => {
       openShop();
       if (level.userData.lots.length) plotShop();
-      else shopNote('Valitse Matkusta-valikosta jokin kahdeksasta valmiista kaupungista.');
+      else shopNote('Valitse Matkusta-valikosta jokin 31 valmiista kaupungista.');
     }),
   );
   icon('garage', 'Talli', '#475abb', 'M3 17h18v-6l-3-6H6l-3 6zM3 11h18M6 14h2M16 14h2M5 17v3M19 17v3');

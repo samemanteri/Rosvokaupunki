@@ -77,7 +77,7 @@ function saveGame() {
     yaw: cam.yaw,
     zoom: cam.dist,
     pitch: cam.pitch,
-    car: c ? { paint: c.paint, kind: c.kind, owned: !!c.owned, ...newRideCondition() } : null,
+    car: c ? { paint: c.paint, kind: c.kind, owned: !!c.owned, brokenDoor:c.brokenDoor, alarmLeft:max(0,(c.alarmUntil||0)-clock), ...newRideCondition() } : null,
     door: room?.b.id ?? null,
     market: !!room?.market,
     storey: (layoutNow()?.penthouse ? 3 : 1) + Number(!!layoutNow()?.upper),
@@ -269,6 +269,9 @@ function mount(data, s = null) {
         ? ownedRide(s.car.kind, s.x, s.y, s.heading, 'player')
         : vehicle(s.x, s.y, s.heading, 'player', validPaint(s.car.paint) ? s.car.paint : paints[0]);
   }
+  if(player.inCar&&!owned&&[1,-1].includes(s?.car?.brokenDoor)){
+    breakGameDoor(player.inCar,s.car.brokenDoor,Number.isFinite(s.car.alarmLeft)?clamp(s.car.alarmLeft,0,12):0);
+  }
   cam.yaw = s?.yaw ?? player.heading;
   cam.dist = clamp(s?.zoom ?? 5.25, 2.4, 11);
   cam.pitch = clamp(s?.pitch ?? 0.195, -0.06, 0.78);
@@ -288,7 +291,7 @@ function mount(data, s = null) {
   paintNear(player.x, player.y);
   lastMap = -1;
   $('locname').textContent = world.name;
-  $('source').textContent = world.h
+  $('source').textContent = world.fictional ? 'Kuvitteellinen kaupunki · Automaattinen tallennus' : world.h
     ? 'OpenStreetMap · Mapzen-korkeusmalli · Automaattinen tallennus'
     : 'OpenStreetMap · Laskennallinen maasto · Automaattinen tallennus';
   ready = true;
@@ -307,12 +310,76 @@ function mount(data, s = null) {
   saveGame();
 }
 // Coordinates are local to the loaded district. North is positive Y.
-const districtOrder = [3, 4, 5, 6, 1, 7, 2, 0];
-function neighbour(dx, dy) {
-  const i = districtOrder.indexOf(presets.indexOf(world));
-  if (i < 0 || (i % 2 + dx) < 0 || (i % 2 + dx) > 1) return null;
-  return presets[districtOrder[i + dx - 2 * dy]] || null;
+// Fictional districts use stable save keys, never sent to map services.
+const newDistricts=[
+  'Lumivaara','Kuusirinne','Kaarila','Tunturila','Hallala','Kivikoski','Saarentaus',
+  'Kultala','Rautala','Kallioharju','Metsälä','Vesilinna','Ruukki','Koivula',
+  'Harjula','Tiililä','Länsikallio','Pajala','Merituuli','Aaltola','Aurinkola','Majakka','Satamala'
+];
+function makeDistrict(name,index){
+  const rand=prng(718203+index*7919),streets=[],houses=[],trees=[],water=[],lots=[],h=[];
+  const terrain=index%5, density=[.58,.71,.87,.94,.65][terrain];
+  const phase=rand()*6.28, amplitude=[17,10,5,3,7][terrain];
+  for(let j=-30;j<=30;j++)for(let i=-30;i<=30;i++)
+    h.push(amplitude*(sin(i*.139+phase)*cos(j*.158)+.24*sin(.27*j+.11*i+phase)));
+  const count=8+2*(index%3),mid=count/2;
+  const nodes=Array.from({length:count+1},(_,x)=>Array.from({length:count+1},(_,y)=>{
+    const bend=(i,j)=>i===0||i===count||i===mid?0:Math.round(15*sin(j*.64+i*.19+phase)+rand()*12-6);
+    return [Math.round((x-mid)*1040/count)+bend(x,y),Math.round((y-mid)*1040/count)+bend(y,x)];
+  }));
+  const names=['Pihlaja','Puro','Aamu','Tähti','Koulu','Kirkko','Kauppa','Ranta','Paja','Kivi','Puisto','Asema','Torni'];
+  for(let i=0;i<=count;i++)for(const north of [true,false]){
+    const line=north?nodes[i]:nodes.map(col=>col[i]);
+    streets.push([i===mid?'primary':i%3?'residential':'secondary',
+      i===mid?(north?'Keskuskatu':'Valtatie'):names[(i+index)%names.length]+(north?'tie':'katu'),line]);
+  }
+  const slots=[[mid,mid],[mid-2,mid+1],[mid+1,mid-2]];
+  let id=700000000+index*10000;
+  for(let i=0;i<count;i++)for(let j=0;j<count;j++){
+    const a=nodes[i][j],b=nodes[i+1][j],c=nodes[i+1][j+1],d=nodes[i][j+1];
+    const point=(u,v)=>[0,1].map(k=>mix(mix(a[k],b[k],u),mix(d[k],c[k],u),v));
+    const lot=slots.findIndex(([x,y])=>x===i&&y===j);
+    if(lot>=0){
+      lots[lot]=[...point(.5,.5),2,streets[2*j+1][1]];
+      continue;
+    }
+    const park=rand()>density;
+    if(park){
+      if(rand()<(terrain===4 ? .78:.27)){
+        const pool=Array.from({length:18},(_,t)=>point(.5+.32*cos(t*TAU/18),.5+.29*sin(t*TAU/18)));
+        water.push([...pool,pool[0]]);
+      }
+      for(let t=0;t<22;t++)trees.push(point(.13+rand()*.74,rand()<.5 ? .14:.86));
+      continue;
+    }
+    const inset=12*count/1040;
+    for(const east of [false,true])for(const north of [false,true]){
+      const w=.13+rand()*.18,depth=.13+rand()*.17;
+      const x=east?1-inset-w:inset,y=north?1-inset-depth:inset;
+      const floors=1+floor(rand()*(terrain===3?14:terrain===0?3:7));
+      houses.push([id++,String(floors),[point(x,y),point(x+w,y),point(x+w,y+depth),point(x,y+depth)]]);
+    }
+    trees.push(point(.5,.5));
+  }
+  return {name,fictional:true,lat:-71-index*.01,lon:-151-index*.01,h,streets,houses,trees,water,lots};
 }
+presets.push(...newDistricts.map(makeDistrict));
+const districtCols=5,districtRows=7;
+const districtOrder=[
+  null,8,9,10,null,
+  11,12,3,4,13,
+  14,15,5,6,16,
+  17,18,1,7,19,
+  20,21,2,0,22,
+  23,24,25,26,27,
+  null,28,29,30,null
+];
+function neighbour(dx,dy){
+  const i=districtOrder.indexOf(presets.indexOf(world));
+  if(i<0||i%districtCols+dx<0||i%districtCols+dx>=districtCols)return null;
+  return presets[districtOrder[i+dx-districtCols*dy]]||null;
+}
+
 function districtEntry(s) {
   const {dx, dy, offset} = s.crossing;
   let best = Infinity, entry = start;
@@ -339,7 +406,7 @@ function crossDistrict() {
   if (!permitTravel()) { release(); return true; }
   const car = player.inCar, held = {...keys};
   const s = {crossing: {dx, dy, offset: dx ? player.y : player.x}, zoom: cam.dist, pitch: cam.pitch,
-    car: car && {kind: car.kind, owned: !!car.owned, paint: car.paint}};
+    car: car && {kind: car.kind, owned: !!car.owned, paint: car.paint,brokenDoor:car.brokenDoor,alarmLeft:max(0,(car.alarmUntil||0)-clock)}};
   try {
     mount(target, s);
     if (player.inCar) player.inCar.speed = clamp(car.speed, 0, 10);
@@ -356,13 +423,15 @@ function crossDistrict() {
 function drawDistricts() {
   const canvas = $('districts'), c = canvas.getContext('2d');
   c.fillStyle = '#12242e';
-  c.fillRect(0,0,800,1600);
+  c.fillRect(0,0,canvas.width,canvas.height);
+  $('atlas-count').textContent=world.name+' · Vierailtu '+book.visits.length+' / '+presets.length;
   districtOrder.forEach((id,i) => {
+    if(id===null)return;
     const m = presets[id], active = world === m;
     c.save();
-    c.translate(i%2*400+200, floor(i/2)*400+200);
+    c.translate(i%districtCols*400+200, floor(i/districtCols)*400+200);
     c.beginPath(); c.rect(-198,-198,396,396); c.clip();
-    c.fillStyle = active ? '#34665b' : '#263f43';
+    c.fillStyle = active ? '#34665b' : !m.fictional?'#295067':['#28463d','#384747','#454c3f','#48424b','#22444c'][id%5];
     c.fillRect(-200,-200,400,400);
     c.save(); c.scale(0.4,-0.4);
     for (const g of m.water || []) {
@@ -370,9 +439,9 @@ function drawDistricts() {
     }
     for (const [type,,g] of m.streets) canvasLine(c,g,roadWidth(type)*0.82,'#a1bcc588');
     c.restore();
-    c.fillStyle='#081522dc'; c.fillRect(-198,121,396,77);
-    c.textAlign='center'; c.font='bold 43px system-ui';
-    c.fillStyle=active?'#84ffce':'#f1f7fa'; c.fillText(m.name,0,175);
+    c.fillStyle='#081522dc'; c.fillRect(-198,92,396,106);
+    c.textAlign='center'; c.font='bold 55px system-ui';
+    c.fillStyle=active?'#84ffce':'#f1f7fa'; c.fillText(m.name,0,164,374);
     if (active) {
       c.strokeStyle='#80ffca'; c.lineWidth=10; c.strokeRect(-195,-195,390,390);
       c.beginPath(); c.arc(clamp(player.x*.4,-178,178),clamp(-player.y*.4,-178,178),14,0,2*PI);
@@ -383,7 +452,7 @@ function drawDistricts() {
 }
 $('districts').onclick = e => {
   const r = e.currentTarget.getBoundingClientRect();
-  const i = floor(2*(e.clientX-r.left)/r.width)+2*floor(4*(e.clientY-r.top)/r.height);
+  const i = floor(districtCols*(e.clientX-r.left)/r.width)+districtCols*floor(districtRows*(e.clientY-r.top)/r.height);
   const target = presets[districtOrder[i]];
   if (target === world) resume();
   else if (target) travel(target.name);
@@ -416,6 +485,7 @@ function openMenu(dest) {
   }
 }
 function resume() {
+  $('home-activity').hidden=true;
   $('lift-panel').hidden=true;
   hideGallery();
   closeComputer();

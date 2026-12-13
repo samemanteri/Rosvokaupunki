@@ -288,6 +288,7 @@ function getActions() {
   if (room?.civic) return civicHint();
   const c = player.inCar,
     a = player.robbing;
+  if(c?.alarmUntil>clock)return '🚨 Varashälytin · '+Math.ceil(c.alarmUntil-clock)+' s'+(abs(c.speed)<2.6?'　<kbd>E</kbd> Poistu':'');
   const bay = villaBay();
   if (bay) return '<kbd>F</kbd> Autotalli · ' + (c ? 'Pysäköi' : bay.deed.parked ? 'Ota ulos · '+modelsForSale[bay.deed.parked].title : 'Vapaa paikka');
   if (a) return a.label + '… · Liike keskeyttää';
@@ -298,6 +299,10 @@ function getActions() {
     car = !room && nearCar();
   const target = robTarget();
   if (room) {
+    if(homeNow()&&!finder.open){
+      const activity=nearActivity();
+      hints.push(activity?'<kbd>E</kbd> '+activity.label:'<kbd>F4</kbd> Kotiopas');
+    }
     if(layoutNow()?.penthouse && !layoutNow().upper && !onStairs()) hints.push('<kbd>O</kbd> Elokuvasali');
     if (computerReady())
       hints.push(
@@ -348,7 +353,7 @@ function getActions() {
     }
     const fan = nearFan();
     if (fan) hints.push('<kbd>5</kbd> Fanikuva · ' + regulars[fan.fan].name);
-    if (car) hints.push('<kbd>E</kbd> ' + (car.kind === 'bike' ? 'Pyörän kyytiin' : 'Autoon'));
+    if (car) hints.push('<kbd>E</kbd> ' + (car.kind === 'bike' ? 'Pyörän kyytiin' : lockedCar(car)?'Riko ovi ja nouse autoon · 🚨 Hälytin':'Autoon'));
   }
   if (target && (target.kind || !hints.length || room)) {
     if (missingCrowbar(target) && available(target)) {

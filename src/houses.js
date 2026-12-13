@@ -142,7 +142,7 @@ const houseForms = [
   ['Puro', 8.4, 7.4, 1, 'Kuisti', 0],
   ['Niitty', 10.4, 8.2, 1, 'Kukkalaatikot ja ikkunaluukut', 105],
   ['Ranta', 12.2, 9, 1, 'Leveä pergola ja lasiseinä', 220],
-  ['Koivu', 8.8, 8, 2, 'Ranskalainen parveke', 340],
+  ['Koivu', 8.8, 8, 2, 'Avoin parveke', 340],
   ['Lehto', 10.6, 8.8, 2, 'Katettu parveke', 495],
   ['Hovi', 12.4, 9.6, 2, 'Pitkä parveke ja säleiköt', 670],
 ];
@@ -168,6 +168,9 @@ const housePlans = houseSeries.flatMap(([series, desc, profile, wall, roof, trim
     area: style===10 ? Math.round((11.6 + variant*.16)*(9.2+variant*.1)*4) : Math.round(w * d * floors),
   })),
 );
+function deckWidth(plan){
+  return plan.villa?plan.w-.26:plan.variant===5?plan.w*.91:plan.variant===4?plan.w*.52:3.8;
+}
 function houseModel(plan, base = 0.27) {
   const { w, d, wall, roof, trim, floors, style, variant, profile } = plan;
   const X = w / 2,
@@ -290,9 +293,10 @@ function houseModel(plan, base = 0.27) {
       box(0,y,0,w+.55,.23,d+.56,roof);
       box(0,y-.14,Z+.22,w+.45,.065,.09,trim);
       windowAt(false,1,0,y+1.5,1.66,2.4);
-      box(0,y,Z+.63,w-.26,.16,1.3,iron);
-      box(0,y+1.06,Z+1.22,w-.24,.075,.09,trim);
-      for(let x=-X+.2;x<X;x+=.32)box(x,y+.52,Z+1.22,.04,1.02,.04,iron);
+      if(y===6.2)continue;
+      box(0,y,Z+1,w-.26,.16,2,iron);
+      box(0,y+1.06,Z+2,w-.24,.075,.09,trim);
+      for(let x=-X+.2;x<X;x+=.32)box(x,y+.52,Z+2,.04,1.02,.04,iron);
     }
     for(const s of [-1,1]){
       box(s*(X-.21),H/2,Z+.18,.41,H,.48,wall);
@@ -331,15 +335,15 @@ function houseModel(plan, base = 0.27) {
   box(0.46, 1.02, Z + 0.302, 0.054, 0.36, 0.098, 0xf6be61);
   box(0, -0.076, Z + 0.25, 1.96, 0.15, 0.55, 0x999389);
   box(-0.91, 2.05, Z + 0.126, 0.18, 0.38, 0.2, 0xffd280);
-  const aw = [2.6, 2.9, w * 0.81, 2.4, w * 0.52, w * 0.91][variant],
-    depth = [0.98, 1.38, 1.77, 0.6, 1.48, 1.71][variant];
+  const aw = floors===2?deckWidth(plan):[2.6, 2.9, w * 0.81, 2.4, w * 0.52, w * 0.91][variant],
+    depth = floors===2?2:[0.98, 1.38, 1.77, 0.6, 1.48, 1.71][variant];
   const top = floors === 2 ? 3.12 : 2.64;
   box(0, top, Z + depth / 2, aw, 0.165, depth + 0.12, variant === 2 ? wood : roof);
   if (!plan.villa && variant > 0 && variant !== 3) {
     for (let s of [-1, 1])
       box(s * (aw / 2 - 0.1), top / 2 - 0.36, Z + depth - 0.11, 0.14, top + 0.72, 0.14, trim);
   }
-  if (variant === 2)
+  if (variant === 2 && floors===1)
     for (let i = -aw / 2; i <= aw / 2; i += 0.52)
       box(i, top + 0.14, Z + depth / 2, 0.095, 0.15, depth + 0.36, wood);
   if (floors === 2) {

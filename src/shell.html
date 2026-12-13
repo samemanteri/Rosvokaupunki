@@ -1253,8 +1253,8 @@
       #view-mode,#lens-mode{position:absolute;right:0;bottom:calc(100% + 8px);padding:9px 13px;border:1px solid #97ffdb55;background:#102432ed;color:#9ffbda;font-weight:bold;border-radius:20px;white-space:nowrap;pointer-events:auto}
       #lens-mode{right:12px;bottom:auto;top:calc(48% + 52px)}
       .touring #lens-mode{display:none}
-      #lift-panel button{display:block;width:100%;margin:9px 0;padding:15px;text-align:left;background:#254659;color:white;border:1px solid #638798}
-      #lift-panel button:disabled{background:#123a38;color:#84ffdc}
+      #home-activity button,#lift-panel button{display:block;width:100%;margin:9px 0;padding:15px;text-align:left;background:#254659;color:white;border:1px solid #638798}
+      #home-activity button:disabled,#lift-panel button:disabled{background:#123a38;color:#84ffdc}
       #lift-panel button:hover:not(:disabled){background:#397265}
     </style>
   </head>
@@ -1374,9 +1374,9 @@
           <div id="sheet"></div>
         </section>
         <section id="dest">
-          <h1>Suuri kartta</h1>
+          <h1>Suuri kartta · 31 kaupunkia</h1><strong id="atlas-count"></strong>
           <p>Aja rajan yli viereiseen kaupunkiin. Keltainen piste näyttää sijaintisi. Paina kaupunkia pikamatkustaaksesi jalan.</p>
-          <canvas id="districts" width="800" height="1600" aria-label="Kahdeksan kaupungin kartta, pohjoinen ylhäällä" style="display:block;width:min(100%,32vh);height:auto;margin:12px auto;cursor:pointer;border-radius:12px"></canvas>
+          <canvas id="districts" width="2000" height="2800" aria-label="31 kaupungin kartta, pohjoinen ylhäällä" style="display:block;width:min(100%,49vh);height:auto;margin:12px auto;cursor:pointer;border-radius:12px"></canvas>
           <form id="search">
             <input
               id="place"
@@ -1390,7 +1390,7 @@
           <button id="sight-go">Nähtävyydet · Avaa kamera</button>
           <p id="error" role="status"></p>
           <small
-            >Kahdeksan keskustaa toimii ilman verkkoa. Muu haku käyttää OpenStreetMapin Nominatim-palvelua ja
+            >Kaikki 31 aluetta toimivat ilman verkkoa. Mukana on 8 oikeaa keskustaa ja 23 kuvitteellista kaupunkia. Muu haku käyttää OpenStreetMapin Nominatim-palvelua ja
             lähettää hakusanasi sinne. Matka jatkuu perillä jalan.</small
           >
         </section>
@@ -1404,6 +1404,7 @@
             Esc-näppäimellä.</small
           >
         </section>
+        <section id="home-activity" hidden></section>
         <section id="lift-panel" hidden></section>
         <section id="guide">
           <details id="test-settings" style="margin:15px 0;padding:12px;background:#0b1c29;border-radius:12px">
@@ -1453,7 +1454,7 @@
             <div><kbd>Välilyönti</kbd></div>
             <span>Hyppää tai käytä käsijarrua · K korjaa oman ajoneuvon valikosta</span>
             <div><kbd>E</kbd></div>
-            <span>Nouse ajoneuvoon tai poistu</span>
+            <span>Nouse tai poistu · vieraan pysäköidyn auton ovi rikkoutuu ja hälytin soi</span>
             <div><kbd>R</kbd></div>
             <span
               >Ryöstä ohikulkija, automaatti (€) tai pankki (P). Pankkiin ja automaatille tarvitset

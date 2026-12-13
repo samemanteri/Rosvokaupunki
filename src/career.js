@@ -60,8 +60,11 @@ function readBook(src = {}) {
   if (!['auto', 'sun', 'rain', 'fog'].includes(prefs.weather)) prefs.weather = 'sun';
   const strings = (k, n) =>
     Array.isArray(src[k]) ? src[k].filter((v) => typeof v === 'string' && v.length < 160).slice(0, n) : [];
-  const towns = (k) => [...new Set(strings(k, 8).filter((v) => presets.some((m) => m.name === v)))];
+  const towns = (k) => [...new Set(strings(k, presets.length).filter((v) => presets.some((m) => m.name === v)))];
+  const clothes=clothingRack.filter(x=>Array.isArray(src.clothes)&&src.clothes.includes(x.id)).map(x=>x.id);
   book = {
+    pets:readCompanions(src.pets),
+    clothes,
     prefs,
     dispute: readDispute(src.dispute),
     arcade: readArcade(src.arcade),
@@ -98,7 +101,7 @@ function readBook(src = {}) {
       .slice(0, 40),
     best: contracts.map((_, i) => validStat(src.best?.[i])),
     perks: strings('perks', 6),
-    look: cleanLook(src.look),
+    look: cleanLook(src.look,clothes),
     jacket: validPaint(src.jacket) ? src.jacket : null,
     primary: typeof src.primary === 'string' ? src.primary : '',
     decor: {},
@@ -131,6 +134,7 @@ function readBook(src = {}) {
     if (v)
       book.decor[key] = {
         name: typeof v.name === 'string' ? v.name.slice(0, 24) : '',
+        fireOff: v.fireOff===true,
         tone: validPaint(v.tone) ? v.tone : null,
         studio: floor(validStat(v.studio, 3)),
         accent: studioColors.some((a) => a[1] === v.accent) ? v.accent : null,
@@ -399,7 +403,7 @@ function trackStep(dt, dx) {
     stamp = null;
     book.xp += 45;
     note('Kaupunkimerkki löytyi');
-    toast('Kaupunkimerkki · ' + book.coins.length + '/8 · +45 XP');
+    toast('Kaupunkimerkki · ' + book.coins.length + '/'+presets.length+' · +45 XP');
     saveGame();
   }
   if (guide?.kind === 'pin' && dist(guide.target, player) < 3) {
@@ -418,6 +422,8 @@ const awards = () => [
   ['Kotiseutu', property.homes.length, 1, 95],
   ['Matkapassi', book.visits.length, 8, 350],
   ['Koko sarja', book.coins.length, 8, 750],
+  ['Kaikki kaupungit',book.visits.length,presets.length,1200],
+  ['Merkkimestari',book.coins.length,presets.length,2000],
   ['Jokapaikanhöylä', book.best.filter(Boolean).length, contracts.length, 600],
 ];
 function claim(i) {

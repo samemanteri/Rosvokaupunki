@@ -38,6 +38,12 @@ function openBook(name = pageName) {
   $('journal').hidden = false;
   showPage(name);
 }
+function updateJournalBalance() {
+  $('jstats').textContent =
+    (book.look.name ? book.look.name + '   ·   ' : '') +
+    world.name + '   ·   ' + player.money.toLocaleString('fi-FI') +
+    ' €   ·   Taso ' + (1 + floor(book.xp / 200));
+}
 function showPage(name) {
   disposeFitting();
   pageName = name;
@@ -51,13 +57,7 @@ function showPage(name) {
     b.setAttribute('aria-pressed', String(k === name));
     b.id = 'tab-' + k;
   }
-  $('jstats').textContent =
-    (book.look.name ? book.look.name + '   ·   ' : '') +
-    world.name +
-    '   ·   ' +
-    player.money.toLocaleString('fi-FI') +
-    ' €   ·   Taso ' +
-    (1 + floor(book.xp / 200));
+  updateJournalBalance();
   ({
     jobs: workPage,
     atlas: atlasPage,

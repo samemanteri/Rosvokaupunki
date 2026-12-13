@@ -2,11 +2,17 @@
 
 [**Pelaa selaimessa**](https://samemanteri.github.io/Rosvokaupunki/) · [Radio](https://samemanteri.github.io/Rosvokaupunki/Radio.html) · [Pelin ohjeet](KEHITYS.md) · [Julkaisut](https://github.com/samemanteri/Rosvokaupunki/releases)
 
-Rosvokaupunki on selaimessa pelattava avoimen maailman 3D-peli. Aloitat Helsingin keskustassa 150 euroa taskussa. Voit tutkia kahdeksaa suomalaista kaupunkia jalan, autolla tai moottoripyörällä. Katuverkko perustuu oikeisiin karttoihin.
+Rosvokaupunki on selaimessa pelattava avoimen maailman 3D-peli. Aloitat Helsingin keskustassa 150 euroa taskussa. Voit tutkia 31 kaupunkia jalan, autolla tai moottoripyörällä. Kahdeksan keskustaa perustuu oikeisiin karttoihin ja 23 kaupunkia on kuvitteellisia.
 
 Miten tienaat ensimmäisen kotisi rahat? Voit tehdä keikkoja, striimata nähtävyyksiä tai kokeilla ryöstöä ja paeta poliisia. Säästöillä voit ostaa tontin, valita 66 talomallista ja rakentaa kotiin oman striimaamon.
 
 Liiku **WASD**-näppäimillä ja käännä kameraa vetämällä hiirellä. **E** vie ajoneuvoon ja takaisin ulos. **U** avaa puhelimen, **N** kartan ja **J** päiväkirjan. Peli toimii parhaiten tietokoneella selaimessa, jossa on WebGL-tuki.
+
+## Versio 1.2
+
+Valitse **K → Lemmikkikauppa** ja nimeä koira, kissa tai kani. Koira kulkee mukana myös sisätiloissa. Vaatekaupassa voit sovittaa 41 tuotetta ja vaihtaa niiden värejä maksutta. Avaa kotona **F4** nähdäksesi huoneiden toiminnot ja käytä niitä **E**-näppäimellä. Yläkerran parvekkeelle pääsee kävelemällä avoimesta ovesta.
+
+Vieraan pysäköidyn auton ovi rikkoutuu, kun nouset kyytiin. Hälytin soi 12 sekuntia ja saat yhden etsintätähden.
 
 ## Versio 1.1
 

@@ -71,6 +71,10 @@ addEventListener('keydown', (e) => {
       keys[e.code] = true;
     return;
   }
+  if (homeNow() && !finder.open && !player.robbing && !player.jumpY) {
+    if (e.code==='F4') { e.preventDefault(); return homeGuide(); }
+    if (e.code==='KeyE') return useActivity();
+  }
   if (e.code === 'F3' && room?.plan?.villa) { e.preventDefault(); mansionLift(); return; }
   if (e.code === 'F2') { e.preventDefault(); cycleView(); return; }
   if (activeDispute() && ['Enter', 'Digit4', 'Digit5', 'Digit6', 'KeyR', 'KeyG'].includes(e.code)) return;
@@ -272,6 +276,7 @@ function updateHUD() {
           ? 'Lähikauppa'
           : room.civic
             ? publicSites[room.civic].name
+            : layoutNow()?.upper && player.y < -layoutNow().Y ? 'Parvekkeella'
             : layoutNow()?.penthouse ? (layoutNow().upper ? '4. kerros' : '3. kerros')
             : room.plan?.floors === 2
               ? onStairs()
@@ -332,6 +337,7 @@ function frame(t) {
   if (!room && max(abs(player.x), abs(player.y)) < 465) edgeReady = true;
   if (!player.inCar) pose(player, player.speed, dt);
   tickEntrance(dt);
+  followCompanion(dt);
   if (!room) {
     paintNear(player.x, player.y);
     for (let p of peds) {

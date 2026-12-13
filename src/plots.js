@@ -44,7 +44,7 @@ const lotSites = {
 };
 function townLots(town) {
   if (!presets.includes(town)) return [];
-  return lotSites[town.name].map(([x, y, turns, street], i) => {
+  return (town.lots||lotSites[town.name]).map(([x, y, turns, street], i) => {
     const angle = (turns * PI) / 2;
     return {
       x,
@@ -130,9 +130,9 @@ function erectHouse(p, plan) {
   const A = plan.w / 2 + 0.18,
     B = plan.d / 2 + 0.18;
   // Include projecting porch columns in collisions, keep the approach to the door clear.
-  const aw = [0, 2.9, plan.w * 0.81, 0, plan.w * 0.52, plan.w * 0.91][plan.variant],
-    projection = [0, 1.38, 1.77, 0, 1.48, 1.71][plan.variant];
-  if (aw && !plan.villa)
+  const aw = plan.floors===2 ? deckWidth(plan) : [0, 2.9, plan.w * 0.81, 0, plan.w * 0.52, plan.w * 0.91][plan.variant],
+    projection = plan.floors===2 ? 2 : [0, 1.38, 1.77, 0, 1.48, 1.71][plan.variant];
+  if (aw && !plan.villa && plan.variant!==3)
     for (const side of [-1, 1]) {
       const q = lotPoint(p, side * (aw / 2 - 0.1), plan.d / 2 + projection - 0.11);
       indexBlock({ ...q, x0: q.x, x1: q.x, y0: q.y, y1: q.y, radius: 0.13 });
@@ -172,6 +172,7 @@ function erectHouse(p, plan) {
   building.rotation.y = PI - p.angle;
   level.add(building);
   const door = { b, plan, ...lotPoint(p, 0, B + 1.6), name: plan.name, nx: p.nx, ny: p.ny, angle: p.angle };
+  door.shell=building;
   p.door = door;
   doors.push(door);
   lastMap = -1;
