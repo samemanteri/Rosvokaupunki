@@ -87,7 +87,106 @@ const clothingRack = [
   ['crown','hat','Kruunu',155,0xe3aa29,0xc32242],
   ['sailcap','hat','Merimieslakki',39,0xf0f0ec,0x152744],
   ['wizard','hat','Velhonhattu',64,0x342568,0xf8c251],
+  ['gala','outfit','Juhlapuku',120,0x20273c,0xfffcf4],
 ].map(([id,slot,title,price,base,trim])=>({id,slot,title,price,base,trim}));
+// Outfits are saved as a single purchase. Resolve the pieces only while drawing.
+const outfits=new Map();
+for(const [group,rows] of Object.entries({
+  Kaupunki:[
+    ['Katuvalo','hood','wide','high','backcap',75,0x5639ab],
+    ['Torikahvit','denim','chaps','loaf','news',80,0x527392],
+    ['Kivijalka','coat','zip','chelsea','fedora',125,0x53392d],
+    ['Iltavuoro','pilot','farkku','buckle','beanie',105,0x2d3934],
+    ['Kattoterassi','polo','bell','platform','beret',90,0xa63861],
+    ['Kuvittaja','sail','patch','skate','beret',65,0x29354f],
+    ['Kampuspäivä','varsity','wide','court','backcap',82,0x8a2530]
+  ],
+  Urheilu:[
+    ['Aamulenkki','tank','sport','runner','backcap',45,0x118978],
+    ['Tennistähti','tee','shorts','court','bucket',60,0xf2eed9],
+    ['Skeittipuisto','hood','patch','skate','beanie',79,0xdb6038],
+    ['Ratapäivä','ralli','biker','high','helmet',110,0xb9222b],
+    ['Valmentaja','fleece','jog','velcro','news',85,0x22589b],
+    ['Parkour','tee','zip','runner','beanie',59,0x393e47],
+    ['Koripallokenttä','tank','shorts','high','ears',54,0x7851ad]
+  ],
+  Luonto:[
+    ['Retkeilijä','fleece','cargo','hike','bucket',85,0x8b442d],
+    ['Sieniretki','rain','metsä','rubber','beanie',72,0xca3925],
+    ['Kalastaja','meri','reflect','rubber','bucket',83,0x1c4868],
+    ['Vaellusreitti','poncho','zip','hike','fedora',92,0x546a34],
+    ['Järvipäivä','sail','capri','clog','straw',62,0x186c77],
+    ['Metsäkilta','pilot','cargo','cowboy','fur',99,0x655237],
+    ['Auringonlasku','tee','capri','tossu','straw',48,0xe68845]
+  ],
+  Talvi:[
+    ['Pakkasaamu','puffer','lumi','snow','pom',108,0x395b89],
+    ['Laskettelija','puffer','ski','moon','beanie',125,0x237553],
+    ['Revontuliyö','palo','jog','moon','ears',118,0x631c97],
+    ['Tunturivahti','coat','cargo','snow','fur',132,0x7c2d31],
+    ['Lumimyrsky','fleece','ski','rubber','pom',94,0xead8bb],
+    ['Joulutonttu','hood','metsä','snow','elf',79,0xaa222c],
+    ['Jäälinna','puffer','wide','platform','crown',145,0xb4e4ee]
+  ],
+  Työ:[
+    ['Rakentaja','hiVis','work','hike','helmet',89,0xeecf24],
+    ['Keittiömestari','blazer','sailor','clog','chef',83,0xebece5],
+    ['Merikapteeni','blazer','sailor','loaf','sailcap',119,0x1c2a43],
+    ['Puutarhuri','denim','cargo','rubber','straw',75,0x467c5a],
+    ['Pyörälähetti','hiVis','biker','runner','backcap',70,0xf97328],
+    ['Satamatyöläinen','rain','work','rubber','helmet',96,0x276990],
+    ['Mekaanikko','ralli','patch','hike','news',78,0x414956]
+  ],
+  Juhla:[
+    ['Taikuri','coat','sailor','buckle','top',139,0x351b55],
+    ['Kuninkaallinen','kulta','bell','loaf','crown',180,0x632133],
+    ['Diskotähti','palo','bell','platform','santa',94,0x8f3387],
+    ['Jazzilta','blazer','chaps','chelsea','fedora',125,0x22554c],
+    ['Gallerian avajaiset','coat','lumi','buckle','beret',118,0x293751],
+    ['Laivajuhlat','sail','wide','loaf','sailcap',93,0x285281],
+    ['Syntymäpäivä','varsity','shorts','velcro','santa',58,0xb23160]
+  ],
+  Teema:[
+    ['Lännenratsastaja','denim','chaps','cowboy','western',120,0x69412c],
+    ['Yövelho','poncho','bell','moon','wizard',145,0x281856],
+    ['Kissaklubi','hood','jog','platform','ears',89,0xe47595],
+    ['Avaruusmatkaaja','puffer','reflect','moon','helmet',150,0xd4dce8],
+    ['Salapoliisi','coat','farkku','buckle','news',112,0xa48460],
+    ['Sirkusjohtaja','blazer','biker','cowboy','top',135,0xb21d36],
+    ['Rantafestari','tank','capri','katu','western',69,0x31a6a2]
+  ]
+})){
+  for(const [title,jacket,pants,shoes,hat,price,base] of rows){
+    const id='set-'+jacket+'-'+pants+'-'+hat;
+    const trim=clothingRack.find(x=>x.id===pants).base;
+    outfits.set(id,{jacket,pants,shoes,hat});
+    clothingRack.push({id,title,slot:'outfit',price,base,trim,group});
+  }
+}
+const stageLooks=[
+  ['moon','MJ · Billie Jean',110,0x15141e,0xf6f5ff],
+  ['red','MJ · Thriller',105,0xcb182b,0x16131e],
+  ['ivory','MJ · Smooth Criminal',135,0xfff3d9,0x3c95cc],
+  ['leather','MJ · Bad',115,0x21202a,0xbec9d6],
+  ['gold','MJ · Dangerous',145,0x12141d,0xeab753],
+  ['beat','MJ · Beat It',99,0xdd3429,0xcacdd4],
+  ['royal','MJ · Remember the Time',145,0xe2a539,0x126e80],
+  ['speed','MJ · Speed Demon',115,0x214487,0xffdb37],
+  ['jam','MJ · Jam',85,0x191b25,0xef502b],
+  ['light','MJ · Black or White',95,0xfff9eb,0x171820]
+].map(([key,title,price,base,trim])=>({id:'mj-'+key,title,slot:'outfit',price,base,trim,stage:true}));
+const seaLooks=[
+  ['jade','Jademyrsky',90,0x126450,0x90e5b3],
+  ['sun','Aurinkoseppä',75,0xe3a531,0x284862],
+  ['ember','Tulipurje',85,0xbd2935,0xffcf77],
+  ['tide','Vuorovesikapteeni',135,0x184758,0xffcb65],
+  ['coral','Koralliluotsi',85,0xb34163,0xffdfae],
+  ['wind','Tuulipurje',75,0x167e8e,0xfff0cc],
+  ['night','Yökompassi',125,0x423268,0x8befdf],
+  ['reef','Riuttavahti',95,0xb85424,0x1e3547]
+].map(([key,title,price,base,trim])=>({id:'sea-'+key,title,slot:'outfit',price,base,trim,sea:true,stage:true}));
+stageLooks.push(...seaLooks);
+clothingRack.push(...stageLooks);
 function clothingShop(fields,draft,draw){
   const title=ui(fields,'h2');
   const tabs=row(fields),list=ui(fields,'div'),summary=ui(fields,'p');
@@ -109,28 +208,45 @@ function clothingShop(fields,draft,draw){
     draft.dyes[selected.id]=value;
     updateOffer(selected);
   }
+  const search=ui(fields,'input');
+  search.type='search';
+  search.placeholder='Hae asua tai teemaa';
+  search.setAttribute('aria-label','Hae asua tai teemaa');
+  search.style.cssText='width:100%;padding:7px;box-sizing:border-box';
+  fields.insertBefore(search,list);
+  search.oninput=()=>{
+    const query=search.value.trim().toLowerCase();
+    for(const b of list.children)b.hidden=!!b.dataset.wear&&!b.dataset.search.includes(query);
+    list.scrollTop=0;
+  };
   const buy=btn(fields,'',purchase,false,'positive');
   buy.id='wear-buy';
   const status=ui(fields,'p');
   status.setAttribute('role','status');
   btn(fields,'Valmis',()=>resume());
   let slot='jacket', selected;
-  for(const [key,label] of Object.entries({jacket:'Yläosat',pants:'Housut',shoes:'Kengät',hat:'Päähineet'})){
+  for(const [key,label] of Object.entries({jacket:'Yläosat',pants:'Housut',shoes:'Kengät',hat:'Päähineet',outfit:'Asut'})){
     const tab=btn(tabs,label,()=>{slot=key;list.scrollTop=0;refresh()});
     tab.dataset.slot=key;
+  }
+  function underSuit(){
+    return !!book.look.worn.outfit&&(['jacket','pants','shoes'].includes(slot)||(slot==='hat'&&book.look.worn.outfit!=='gala'));
   }
   function refresh(message=''){
     title.textContent='Vaatekauppa · '+player.money+' €';
     for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.slot===slot));
+    search.hidden=slot!=='outfit';search.value='';
     list.replaceChildren();
     const items=clothingRack.filter(x=>x.slot===slot);
-    items.push({id:'',title:'Oma perusasu',price:0});
+    if(slot==='outfit')items.sort((a,b)=>Number(!!b.stage)-Number(!!a.stage));
+    items.unshift({id:'',title:'Oma perusasu',price:0});
     const current=book.look.worn[slot]||'';
     for(const x of items){
       const owned=!x.id||book.clothes.includes(x.id);
-      const b=btn(list,x.title+' · '+(current===x.id?'Päällä':owned?'Omistat':x.price+' €'),()=>preview(x));
+      const b=btn(list,x.title+' · '+(current===x.id&&!underSuit()?'Päällä':owned?'Omistat':x.price+' €'),()=>preview(x));
       b.dataset.wear=x.id;
-      b.style.cssText='display:block;width:100%;margin:5px 0;text-align:left';
+      b.dataset.search=(x.title+' '+(x.sea?'one piece onepiece merirosvo meri seikkailu':x.stage?'Michael Jackson Mikael Jacson lava':x.group||'Juhla')).toLowerCase();
+      b.style.cssText='width:100%;margin:5px 0;text-align:left';
       if(x.id){
         const swatch=document.createElement('span');
         const hex=n=>'#'+n.toString(16).padStart(6,'0');
@@ -138,12 +254,21 @@ function clothingShop(fields,draft,draw){
         b.prepend(swatch);
       }
     }
-    preview(items.find(x=>x.id===current));
+    if(underSuit()){
+      draft.worn={...book.look.worn};
+      draft.dyes={...book.look.dyes};
+      colors.style.display='none';
+      summary.textContent='Valitse vaate vaihtaaksesi asun pois.';
+      buy.disabled=true;
+      buy.textContent='Koko asu päällä';
+      draw();
+    }else preview(items.find(x=>x.id===current));
     status.textContent=message;
   }
   function preview(x){
     selected=x;
     draft.worn={...book.look.worn,[slot]:x.id};
+    if(underSuit())delete draft.worn.outfit;
     for(const b of list.children)b.setAttribute('aria-pressed',String(b.dataset.wear===x.id));
     draft.dyes={...book.look.dyes};
     updateOffer(x);
@@ -152,7 +277,7 @@ function clothingShop(fields,draft,draw){
     colors.style.display=x.id?'flex':'none';
     const color=draft.dyes[x.id]??x.base;
     if(x.id)picker.value='#'+color.toString(16).padStart(6,'0');
-    const on=(book.look.worn[slot]||'')===x.id;
+    const on=!underSuit()&&(book.look.worn[slot]||'')===x.id;
     const wearing=on&&color===(book.look.dyes[x.id]??x.base);
     const cost=book.clothes.includes(x.id)?0:x.price;
     summary.textContent=wearing?'Valitse vaate sovitettavaksi.': 'Sovituksessa · '+x.title;
@@ -292,6 +417,7 @@ function fitGarments(rig,style,look){
   const models=style.garments??={};
   for(const item of clothingRack){
     const id=item.id;
+    if(item.group)continue;
     if(['meri','palo','ralli','kulta','farkku','metsä','juoksu','lumi','tossu','katu','taivas','ilta'].includes(id))continue;
     const on=look.worn?.[item.slot]===id;
     if(models[id]){
@@ -316,6 +442,233 @@ function fitGarments(rig,style,look){
     const band=(...a)=>part(a.shift(),new T.CylinderGeometry(1,1,1,24),...a);
     const box=(...a)=>part(a.shift(),new T.BoxGeometry(1,1,1),...a);
     const torso=(y,h,m=cloth)=>band('chest',0,y,0,.196,h,.161,m);
+    if(item.sea){
+      const captain=id==='sea-tide',night=id==='sea-night',wind=id==='sea-wind',reef=id==='sea-reef';
+      const hide=new T.MeshPhongMaterial({color:col(0x392631)});
+      const brass=new T.MeshPhongMaterial({color:col(0xffc654)});
+      const linen=new T.MeshLambertMaterial({color:col(0xffebc8)});
+      const sash=new T.MeshLambertMaterial({color:col(0x922438)});
+      const leather=new T.MeshPhongMaterial({color:col(0x321f19),shininess:12,side:T.DoubleSide});
+      // Sew successive elliptical rings into a tapered garment with an open front.
+      function drape(joint,rows,mat,hat=false){
+        const verts=[],faces=[],n=48;
+        rows.forEach(([y,w,d,gap],j)=>{
+          for(let i=0;i<=n;i++){
+            const angle=PI+gap+(TAU-2*gap)*i/n;
+            const fold=hat?cos(3*angle):sin(13*angle)*.035;
+            const k=verts.length/3;
+            verts.push(w*sin(angle)*(1+fold*(hat ? .1:1)),y+(hat?fold*.039*(j?1:.1):-.032*cos(angle)),d*cos(angle)*(1+fold*(hat ? .1:1)));
+            if(i&&j)faces.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
+          }
+        });
+        const geo=new T.BufferGeometry();
+        geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+        geo.setIndex(faces);geo.computeVertexNormals();
+        part(joint,geo,0,0,0,1,1,1,mat);
+      }
+      if(['sea-jade','sea-sun','sea-ember'].includes(id)){
+        const jade=id==='sea-jade',sun=id==='sea-sun';
+        torso(.212,.416);
+        puff('head',0,.087,0,.129,.103,.139);
+        band('head',0,.049,0,.134,.043,.144,jade?hide:edge);
+        band('hips',0,.054,0,.205,.077,.176,leather);
+        box('hips',0,.054,-.179,.071,.044,.014,brass);
+        if(jade){
+          drape('hips',[[.006,.201,.166,.22],[-.17,.23,.192,.44],[-.36,.259,.22,.85]],cloth);
+          drape('hips',[[-.342,.261,.223,.82],[-.363,.262,.225,.85]],edge);
+          box('chest',0,.259,-.166,.053,.465,.023,edge).rotation.z=-.49;
+          band('chest',0,.444,0,.152,.091,.149,hide);
+          box('head',0,.056,-.149,.035,.035,.012,brass).rotation.z=.785;
+        }else if(sun){
+          box('chest',0,.178,-.162,.258,.233,.025,edge);
+          box('chest',0,.18,-.182,.147,.106,.022,leather);
+          box('chest',0,.217,-.197,.157,.028,.012,brass);
+          for(const s of [-1,1]){
+            puff('head',s*.06,.094,-.126,.057,.055,.026,brass);
+            puff('head',s*.06,.094,-.144,.043,.042,.016,edge);
+            box('chest',s*.105,.352,-.143,.045,.217,.039,leather);
+          }
+        }else{
+          band('head',0,.036,0,.183,.017,.19,hide);
+          puff('head',.137,.152,.02,.031,.104,.024,edge).rotation.z=-.54;
+          band('chest',0,.448,0,.176,.088,.161,linen);
+          box('chest',.057,.323,-.174,.079,.256,.024,linen).rotation.z=.43;
+          for(let j=0;j<4;j++)puff('chest',-.093,.116+j*.075,-.15,.016,.016,.016,brass);
+        }
+        for(const limb of ['l','r']){
+          band(limb+'Elbow',0,-.17,0,.068,.134,.075,leather);
+          band(limb+'Elbow',0,-.217,0,.071,.021,.078,edge);
+          band(limb+'Knee',0,-.299,0,.078,.256,.096,leather);
+          band(limb+'Knee',0,-.183,0,.085,.044,.102,edge);
+          puff(limb+'Foot',0,-.006,-.074,.078,.068,.151,leather);
+          if(!sun)puff(limb+'Arm',0,.033,0,.096,.048,.105,jade?hide:brass);
+          else box(limb+'Leg',0,-.254,-.088,.12,.128,.04,edge);
+        }
+        continue;
+      }
+      band('hips',0,.113,0,.217,.074,.189,sash);
+      if(captain||night){
+        drape('chest',[[.018,.202,.167,.12],[.18,.19,.162,.13],[.37,.204,.177,.42],[.446,.184,.153,.65]],cloth);
+        puff('chest',0,.328,-.139,.083,.15,.039,linen);
+        for(let i=0;i<4;i++)puff('chest',0,.412-i*.047,-.183,.063-i*.008,.036,.027,linen);
+      }else torso(.195,.441);
+      band('hips',0,.061,0,.222,.067,.198,hide);
+      box('hips',0,.061,-.202,.083,.055,.013,brass);
+      if(captain||night){
+        drape('hips',[[.091,.197,.167,.12],[-.09,.222,.187,.31],[-.305,.257,.206,.65]],cloth);
+        drape('hips',[[-.294,.259,.209,.64],[-.309,.259,.209,.65]],brass);
+        puff('head',0,.089,0,.135,.104,.147,leather);
+        drape('head',[[.033,.125,.136,0],[.056,.232,.216,0],[.149,.199,.167,0]],leather,true);
+        brass.side=T.DoubleSide;
+        drape('head',[[.137,.206,.175,0],[.154,.203,.171,0]],brass,true);
+        for(let i=0;i<9;i++){
+          const t=i/8;
+          puff('head',.141+t*.111,.124+.138*t,.034+t*.085,.011+.022*sin(PI*t),.048,.013,linen).rotation.z=-.42;
+        }
+        for(const s of [-1,1]){
+          box('chest',s*.084,.31,-.167,.052,.28,.022,cloth).rotation.z=-s*.48;
+          box('chest',s*.067,.31,-.182,.009,.28,.012,brass).rotation.z=-s*.48;
+        }
+        box('head',0,.105,-.14,.043,.043,.012,edge).rotation.z=.785;
+      }else{
+        puff('head',0,.082,0,.128,.096,.139);
+        band('head',0,.05,0,.132,.048,.143,edge);
+        puff('head',.127,.043,.055,.047,.044,.054,edge);
+        box('head',.148,-.033,.097,.043,.18,.036,edge).rotation.z=.26;
+      }
+      if(wind)for(let i=0;i<5;i++)torso(.108+i*.063,.024,edge);
+      if(reef||night)box('chest',0,.221,-.166,.072,.495,.026,edge).rotation.z=.68;
+      if(id==='sea-coral'){
+        band('chest',0,.437,0,.179,.077,.178,edge);
+        box('chest',.066,.314,-.177,.066,.243,.023,edge).rotation.z=.39;
+      }
+      for(const s of [-1,1]){
+        const limb=s<0?'l':'r';
+        band(limb+'Elbow',0,-.19,0,.072,.101,.079,edge);
+        band(limb+'Knee',0,-.309,0,.077,.242,.091,hide);
+        part(limb+'Knee',new T.CylinderGeometry(.091,.077,.091,20),0,-.189,0,1,1,1.14,leather);
+        band(limb+'Knee',0,-.232,0,.081,.013,.095,brass);
+        puff(limb+'Foot',0,-.006,-.074,.078,.068,.151,leather);
+        band(limb+'Elbow',0,-.219,0,.074,.013,.082,brass);
+        if(captain)for(let j=0;j<7;j++)band(limb+'Arm',s*.077,.004,-.055+j*.018,.006,.071,.006,brass);
+        if(captain||reef)puff(limb+'Arm',0,.039,0,.103,.057,.105,edge);
+        if(captain||id==='sea-coral')for(let j=0;j<4;j++)puff('chest',s*.098,.099+j*.058,-.157,.016,.016,.016,brass);
+      }
+      if(night||reef){
+        puff('chest',0,.206,-.193,.056,.056,.017,brass);
+        box('chest',0,.206,-.211,.018,.077,.009,hide).rotation.z=-.42;
+      }
+      continue;
+    }
+    if(item.stage){
+      const black=new T.MeshPhongMaterial({color:col(0x10111a),shininess:85});
+      const pearl=new T.MeshPhongMaterial({color:col(0xfafaff),shininess:105});
+      const white=id==='mj-ivory',moon=id==='mj-moon';
+      torso(.196,.46);
+      if(white||moon){
+        band('head',0,.1,0,.123,.14,.133);
+        band('head',0,.036,0,.189,.013,.201);
+        band('head',0,.063,0,.127,.03,.137,white?black:edge);
+        box('chest',0,.238,-.166,.139,.387,.019,edge);
+        if(white)box('chest',0,.301,-.18,.029,.266,.012,pearl).rotation.z=.095;
+        band('rArm',0,-.116,0,.079,.065,.09,white?edge:pearl);
+      }
+      band('hips',0,.053,0,.197,.047,.169,black);
+      box('hips',0,.053,-.173,.073,.042,.012,edge);
+      for(const s of [-1,1]){
+        const limb=s<0?'l':'r';
+        band(limb+'Knee',0,-.363,0,.062,.107,.079,white?edge:pearl);
+        puff(limb+'Foot',0,-.006,-.076,.071,.061,.14,white?cloth:black);
+        if(moon||white){
+          box('chest',s*.082,.285,-.177,.047,.353,.018).rotation.z=-s*.18;
+          if(moon)for(let j=0;j<12;j++)puff('chest',s*(.092+.021*(j%2)),.07+j*.029,-.15,.005,.005,.006,pearl);
+        }
+        if(id==='mj-beat'){
+          for(let j=0;j<3;j++){
+            box('chest',s*.105,.278+j*.044,-.15,.095,.013,.024,edge).rotation.z=s*.31;
+            band(limb+'Arm',0,-.079-j*.036,0,.079,.014,.086,black);
+          }
+          box('chest',s*.081,.112,-.16,.11,.015,.017,edge).rotation.z=s*.55;
+          band(limb+'Elbow',0,-.22,0,.06,.045,.066,black);
+        }
+        if(id==='mj-royal'){
+          for(let j=0;j<3;j++)box('chest',s*.084,.264+j*.055,-.166,.218,.026,.02,edge).rotation.z=s*.61;
+          puff(limb+'Arm',0,.036,0,.109,.062,.105);
+          band(limb+'Elbow',0,-.162,0,.068,.142,.074,edge);
+          for(const y of [-.22,-.1])band(limb+'Elbow',0,y,0,.072,.022,.079);
+          box(limb+'Leg',s*.046,-.186,-.073,.024,.338,.031);
+        }
+        if(id==='mj-speed'){
+          for(const joint of ['Arm','Elbow'])box(limb+joint,s*(joint==='Arm' ? .074 : .061),-.113,0,.016,.287,.049,edge);
+          for(let j=0;j<4;j++)for(let k=0;k<2;k++)
+            box('chest',s*(.022+j*.037),.281+k*.038,-.163,.037,.038,.019,(j+k)%2?black:pearl);
+          band(limb+'Elbow',0,-.215,0,.061,.041,.067,edge);
+        }
+        if(id==='mj-jam'){
+          for(const joint of ['Arm','Knee'])for(const y of [-.155,-.203])
+            band(limb+joint,0,y,0,.079,.025,.089,edge);
+          box('chest',s*.058,.267,-.166,.025,.157,.021,pearl).rotation.z=-.22;
+          box('chest',s*.058-.039,.334,-.166,.065,.023,.021,pearl).rotation.z=.34;
+          box(limb+'Leg',s*.048,-.18,-.072,.027,.335,.034,edge);
+        }
+        if(id==='mj-light'){
+          box('chest',s*.065,.239,-.176,.062,.414,.022).rotation.z=-s*.136;
+          box('chest',s*.074,.401,-.19,.069,.113,.019).rotation.z=-s*.59;
+          band(limb+'Elbow',0,-.19,0,.07,.084,.076);
+        }
+        if(id==='mj-red'){
+          for(const z of [-1,1])box('chest',s*.083,.307,z*.161,.053,.337,.029,edge).rotation.z=-s*.53;
+          band(limb+'Arm',0,-.152,0,.078,.073,.087,edge);
+          band(limb+'Elbow',0,-.22,0,.062,.05,.066,edge);
+        }
+        if(id==='mj-leather'){
+          for(let j=0;j<3;j++){
+            band(limb+'Leg',0,-.16-j*.065,0,.092,.023,.099,black);
+            box(limb+'Leg',s*.036,-.16-j*.065,-.094,.045,.02,.014,edge);
+            band(limb+'Elbow',0,-.095-j*.065,0,.065,.016,.069,edge);
+          }
+          box('chest',s*.083,.29,-.159,.016,.187,.016,edge).rotation.z=-s*.53;
+        }
+        if(id==='mj-gold'){
+          puff(limb+'Arm',0,.051,0,.099,.033,.098,edge);
+          for(let j=0;j<4;j++)band(limb+'Elbow',0,-.125-j*.032,0,.066,.015,.069,edge);
+          for(let j=0;j<6;j++)puff('chest',s*.118,.117+j*.053,-.149,.014,.014,.014,edge);
+        }
+      }
+      if(id==='mj-light')box('chest',0,.235,-.165,.129,.406,.014,black);
+      if(id==='mj-jam'){torso(.024,.037,edge);band('head',0,.044,0,.122,.039,.135,edge);}
+      if(id==='mj-speed')torso(.175,.056,edge);
+      if(id==='mj-royal')puff('chest',0,.277,-.187,.033,.049,.016,pearl);
+      if(id==='mj-beat')box('chest',0,.214,-.169,.015,.421,.015,edge);
+      if(id==='mj-gold')for(let j=0;j<6;j++)box('chest',0,.117+j*.053,-.166,.229,.013,.014,edge);
+      if(moon||id==='mj-gold'){
+        puff('rElbow',0,-.329,0,.061,.093,.069,pearl);
+        band('rElbow',0,-.253,0,.062,.034,.064,pearl);
+      }
+      continue;
+    }
+    if(id==='gala'){
+      const satin=new T.MeshPhongMaterial({color:col(0x101524),shininess:85});
+      const silk=new T.MeshPhongMaterial({color:col(0x9c1531),shininess:45});
+      const gold=new T.MeshPhongMaterial({color:col(0xe4b765)});
+      torso(.16,.42);
+      part('chest',new T.CylinderGeometry(.1,.002,.269,3),0,.333,-.169,1,1,.21,edge);
+      for(const s of [-1,1]){
+        const side=s<0?'l':'r';
+        box('chest',s*.066,.326,-.182,.048,.29,.017,satin).rotation.z=-s*.39;
+        box('chest',s*.081,.415,-.186,.066,.059,.013,satin).rotation.z=s*.52;
+        puff('chest',s*.038,.412,-.209,.033,.026,.014,silk).rotation.z=s*.19;
+        band(side+'Elbow',0,-.238,0,.056,.03,.063,edge);
+        band(side+'Leg',0,-.199,0,.091,.459,.101);
+        band(side+'Knee',0,-.188,0,.078,.405,.094);
+        puff(side+'Foot',0,-.006,-.076,.071,.061,.14,satin);
+        for(let i=0;i<3;i++)box(side+'Foot',0,.055-i*.008,-.064-i*.021,.079,.008,.01,satin);
+      }
+      puff('chest',0,.414,-.222,.017,.021,.014,silk);
+      box('chest',.116,.295,-.143,.071,.031,.02,edge).rotation.z=.15;
+      for(let j=0;j<2;j++)puff('chest',0,.167-j*.077,-.165,.011,.011,.009,gold);
+      continue;
+    }
     if(item.slot==='hat'){
       const brim=(r,y=.043)=>band('head',0,y,0,r,.016,r*1.05);
       const dome=()=>puff('head',0,.078,0,.127,.097,.135);
@@ -528,6 +881,16 @@ function fitGarments(rig,style,look){
 }
 function stylePerson(rig, look, jacket) {
   const style = (rig.style ??= makeStyle(rig));
+  const set=outfits.get(look.worn?.outfit);
+  if(set){
+    const id=look.worn.outfit;
+    const top=clothingRack.find(x=>x.id===id);
+    look={...look,pack:false,worn:set,dyes:{[set.jacket]:look.dyes?.[id]??top.base}};
+  }
+  const stage=stageLooks.find(x=>x.id===look.worn?.outfit);
+  if(stage)look={...look,pack:false,cut:look.cut==='cap'?'short':look.cut,worn:{outfit:stage.id,hat:stage.sea||['mj-moon','mj-ivory'].includes(stage.id)?'stage':null}};
+  const gala=look.worn?.outfit==='gala';
+  if(gala)look={...look,pack:false,cut:look.cut==='cap'?'short':look.cut,worn:{outfit:'gala',hat:look.worn.hat}};
   fitGarments(rig,style,look);
   const palette = { ...look, jacket };
   for (const k in looks) palette[k] = validPaint(palette[k]) ? col(palette[k]) : null;
@@ -535,6 +898,15 @@ function stylePerson(rig, look, jacket) {
   for(const x of clothingRack)if(look.worn?.[x.slot]===x.id){
     palette[x.slot]=col(look.dyes?.[x.id]??x.base);
     if(!style.garments[x.id])trims[x.slot]=col(x.trim);
+  }
+  if(stage){
+    palette.jacket=palette.outfit;
+    palette.pants=stage.sea?col(stage.id==='sea-wind'?0xc9a477:0x263344):['mj-red','mj-ivory'].includes(stage.id)?palette.outfit:col(0x151722);
+    palette.shoes=stage.id==='mj-ivory'?palette.outfit:col(0x10111a);
+  }
+  if(gala){
+    palette.jacket=palette.pants=palette.outfit;
+    palette.shoes=col(0x101524);
   }
   for (const { g, c, mask, name, original, clipped } of style.groups) {
     const sleeve=look.worn?.jacket==='varsity'&&(name.endsWith('Arm')||name.endsWith('Elbow'))?col(0xffefcf):null;

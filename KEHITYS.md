@@ -339,3 +339,9 @@ Paina M. Kaikki 31 kaupunkia toimivat ilman verkkoa. Kartalla on kahdeksan alkup
 
 ## Lemmikit
 Paina K ja avaa Lemmikkikauppa. Anna nimi ja valitse Osta ja ota mukaan. Koira maksaa 95 €, kissa 70 € ja kani 45 €. Omistetun lemmikin voi nimetä uudelleen, vaihtaa tai jättää lepäämään maksutta. Koira seuraa myös sisälle, portaisiin ja hissiin. Kissa ja kani odottavat ulkona. Ajon jälkeen lemmikki palaa vierelle.
+
+K → Vaatekauppa → Asut → Juhlapuku. Puku maksaa 120 €. Pääväriä voi vaihtaa maksutta. Valitse Asut → Oma perusasu saadaksesi aiemmat vaatteet takaisin.
+
+Asut-välilehdellä on 50 kokonaisuutta. Hae nimellä tai teemalla (kaupunki, urheilu, luonto, talvi, työ, juhla, teema). Osto avaa koko asun. Yksittäiset vaatteet ostetaan erikseen. Vaihda yläosan väriä sovituksessa ja palauta vanha yhdistelmä valitsemalla Oma perusasu.
+Lisäksi kymmenen Michael Jacksonin tyylistä lava-asua. Hae Asut-välilehdellä MJ. Yhteensä 60 asua.
+Kahdeksan merirosvoasua löydät haulla One Piece tai merirosvo. Yhteensä 68 asua.
