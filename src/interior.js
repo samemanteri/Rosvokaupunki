@@ -128,6 +128,7 @@ function interior(door, saved) {
         door.plan?.tone ??
         [0x40655f, 0x38536b, 0x6a4041, 0x4a6152][Math.abs(door.b.id) % 4]);
   if (door.plan) {
+    roomScene.userData.penthouse = !!(door.plan.villa && [3,4].includes(saved?.storey));
     furnishPlan(door, box, hue);
   } else {
     if (!door.bank && !door.civic && !door.market)
@@ -215,7 +216,7 @@ function interior(door, saved) {
   player.x = 0;
   player.y = door.plan ? -layoutNow().Y + 2.05 : -2.1;
   player.heading = cam.yaw = cam.orbit = 0;
-  if (door.plan?.floors === 2 && saved?.storey === 2) layoutNow().upper = true;
+  if (door.plan?.floors === 2 && [2,4].includes(saved?.storey)) layoutNow().upper = true;
   if (saved && !roomBlocked(saved.x, saved.y)) {
     player.x = saved.x;
     player.y = saved.y;
@@ -261,7 +262,8 @@ function useDoor() {
   if (inCustody()) return lockedNotice();
   if (player.inCar || player.jumpY > 0 || player.robbing) return;
   if (room) {
-    if (roomExitNear()) leaveRoom();
+    if(liftNear() || (layoutNow()?.penthouse && roomExitNear())) mansionLift();
+    else if (roomExitNear()) leaveRoom();
     else toast(layoutNow()?.upper ? 'Laskeudu portaita ulko-ovelle' : 'Palaa vihreälle ulko-ovelle');
     return;
   }

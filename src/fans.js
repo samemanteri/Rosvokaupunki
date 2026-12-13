@@ -87,6 +87,8 @@ function askForGift() {
 function spawnFan(id, x, y) {
   const guest = spawnPed(x, y, false, true);
   guest.fan = id;
+  guest.mind.name=regulars[id].name;
+  guest.mind.index=id;
   guest.id = 'fan-' + id;
   const look = cleanLook({
     cut: ['tail', 'curly', 'bun', 'short', 'cap'][id % 5],

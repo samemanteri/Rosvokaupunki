@@ -42,7 +42,7 @@ const fs = require('node:fs');
     await page.locator('#phone-home').click();
     await page.locator('#phone-first').click();
     await page.locator('#app-music').click();
-    assert.equal(await page.locator('.radio-item').count(), 50);
+    assert.equal(await page.locator('.radio-item').count(), 26);
     await page.locator('#radio-play').click();
     await until(() => !radio.audio.paused && radio.audio.currentTime > 0.1);
     report.radio = await exec(() => ({
@@ -79,7 +79,7 @@ const fs = require('node:fs');
       last: $('offers').innerText.includes('Revontuli Hovi'),
       canBuy: !$('lot-buy').disabled,
     }));
-    assert.deepEqual(report.plotMenu, { plans: 60, sites: 3, last: true, canBuy: true });
+    assert.deepEqual(report.plotMenu, { plans: 66, sites: 3, last: true, canBuy: true });
     await key('Escape');
     await key('g');
     await until(() => finder.open && !$('viewfinder').hidden);
@@ -363,7 +363,7 @@ const fs = require('node:fs');
       await Promise.all([...document.images].map((p) => p.decode()));
       return { images: document.images.length, overflow: document.documentElement.scrollWidth > innerWidth };
     });
-    assert.deepEqual(report.houses, { images: 60, overflow: false });
+    assert.deepEqual(report.houses, { images: 66, overflow: false });
     await gallery.selectOption('#series', '9');
     await gallery.selectOption('#floors', '2');
     await gallery.selectOption('#sort', '-1');
@@ -373,7 +373,7 @@ const fs = require('node:fs');
     await gallery.selectOption('#series', '');
     await gallery.selectOption('#floors', '');
     await gallery.selectOption('#sort', '0');
-    assert.equal(await gallery.locator('article:visible').count(), 60);
+    assert.equal(await gallery.locator('article:visible').count(), 66);
     assert.equal(await gallery.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await gallery.screenshot({ path: files.resolve('qa/latest/housebook.png') });
     report.offline = true;

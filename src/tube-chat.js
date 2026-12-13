@@ -1,4 +1,4 @@
-// Session-only conversations. The phone pauses the city, so replies have their own UI timer.
+// Local conversations. The phone pauses the city, so replies have their own UI timer.
 const tubeTalk = { threads: new Map(), selected: -1, timer: null, pending: [], current: null };
 function closeTubeChat() {
   clearTimeout(tubeTalk.timer);
@@ -23,6 +23,7 @@ function tubeThread(index) {
           [10, 'Moikka! Kiva kun tulit kanavalle. Miten sun päivä on mennyt?'],
           [11, 'Moro! Mä ehdin jutella tässä ennen futistreenejä. ⚽'],
         ];
+    for(const [q,a,id] of npcRoom(npcTubeKey(index)).turns)history.push([-1,q],[id,a]);
     tubeTalk.threads.set(index, { history, draft: '', spoken: 0, turns: Object.create(null) });
   }
   return tubeTalk.threads.get(index);
@@ -75,9 +76,16 @@ function openTubeChat(root, openPhoto) {
       'span',
       index < 0 ? regulars.length + ' pelihahmoa · Vain tässä pelissä' : regulars[index].bio + ' · Pelihahmo',
     );
+    const mode=btn(header,npcEnabled?'AI · auto':'AI pois',()=>{
+      npcEnabled=!npcEnabled;
+      store(npcPrefix+'enabled',npcEnabled);
+      mode.textContent=npcEnabled?'AI · auto':'AI pois';
+    });
+    mode.title='Paikallinen Qwen. Käynnistä NPC.cmd. Keskustelut tallentuvat selaimeen.';
     const clear = btn(header, 'Tyhjennä', () => {
       if (!confirm('Tyhjennetäänkö tämän keskustelun viestit?')) return;
       closeTubeChat();
+      forgetNPC(npcTubeKey(index));
       tubeTalk.threads.delete(index);
       select(index);
     });
@@ -166,9 +174,30 @@ function openTubeChat(root, openPhoto) {
         feed.textContent = 'Muiden kuvat';
         ui(feed, 'small', book.tube.unread.length, 'tube-badge');
       }
+      const key=npcTubeKey(index);
+      recallNPC(key,chat);
       const lines = photos || audienceAnswers(chat, message, index).lines;
-      tubeTalk.pending.push(...lines);
-      if (tubeTalk.timer === null && tubeTalk.pending.length) schedule();
+      const deliver=answers=>{
+        if(tubeTalk.current!==chat || !thread.isConnected || !log.isConnected){
+          for(const line of answers)keepTubeLine(chat,line);
+          if(tubeTalk.current===chat && log!==$('tube-messages'))select(index,false);
+          return;
+        }
+        tubeTalk.pending.push(...answers);
+        if(tubeTalk.timer===null && tubeTalk.pending.length)schedule();
+      };
+      if(npcForgetRequest(message)){
+        forgetNPC(key); chat.people={};chat.history=[];log.replaceChildren();
+        deliver(lines);
+      }else if(photos || /sanokaa/i.test(message))deliver(lines);
+      else {
+        const [id,reply]=lines[0];
+        typing.textContent=label(id)+' miettii…';
+        npcRecord(key,chat,message,id,reply,(text,ai)=>{
+          mode.textContent=!npcEnabled?'AI pois':ai?'Qwen ✓':'Perustila';
+          deliver(ai?[[id,text]]:[[id,text],...lines.slice(1)]);
+        });
+      }
       field.focus({ preventScroll: true });
     }
     form.onsubmit = (e) => {
@@ -182,6 +211,7 @@ function openTubeChat(root, openPhoto) {
       index < 0
         ? ['Onko kiva päivä?', 'Sanokaa 67', 'Laittakaa kuvia', 'Mitä pelaatte?']
         : ['Mitä kuuluu?', 'Laita kuva', 'Kuka olet?', index === 11 ? 'Miten koulussa meni?' : 'Mitä teet?'];
+    prompts.push('Kerro tarina', 'Entä sitten?', 'Kysy jotain');
     for (const prompt of prompts) btn(starters, prompt, () => submit(prompt));
     updateSend();
     log.scrollTop = log.scrollHeight;

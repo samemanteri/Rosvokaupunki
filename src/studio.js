@@ -36,6 +36,7 @@ function updateBroadcast(w, dt) {
   saveGame();
 }
 function studioLaunch() {
+  if(layoutNow()?.penthouse) return toast('Striimaamo on 2. kerroksessa · F3 alas ja portaita ylös');
   if (!studioTier()) return toast('Rakenna ensin striimaamo omassa kodissa · K');
   if (!studioReady())
     return toast(

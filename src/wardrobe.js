@@ -13,6 +13,7 @@ const haircuts = { cap: 'Lippis', short: 'Lyhyt', curly: 'Kiharat', bun: 'Nuttur
 function cleanLook(src) {
   const out = {
     cut: Object.hasOwn(haircuts, src?.cut) ? src.cut : 'cap',
+    pose: Number.isInteger(src?.pose) && src.pose >= 0 && src.pose < 5 ? src.pose : 0,
     pack: src?.pack !== false,
     glasses: src?.glasses === true,
     name: typeof src?.name === 'string' ? src.name.trim().slice(0, 20) : '',
@@ -61,7 +62,20 @@ function makeStyle(rig) {
         part = 'pants';
         shade = denim ? 1.5 : 1;
       } else if (name.endsWith('Foot') && ink) part = 'shoes';
-      if (part) mask.push([i, part, shade, c.getX(i), c.getY(i), c.getZ(i)]);
+      if (part) {
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        const originalShade=shade;
+        if(part==='skin' && name==='head'){
+          const cheek=Math.exp(-((abs(x)-.042)**2/.00055+(y+.043)**2/.0005));
+          shade*=.91+.1*cheek-.28*clamp((-y-.086)*22,0,1)-.13*clamp((y+.015)*22,0,1);
+        } else if(part==='jacket'||part==='pants'){
+          const fold=sin(39*y+14*x+12*z)*.064+sin(93*y-19*z)*.038;
+          shade*=.81+fold;
+          if(name==='chest')shade*=1-.24*clamp((y-.35)*9,0,1);
+        }
+        const ao=shade/originalShade;
+        mask.push([i, part, shade, c.getX(i)*ao, c.getY(i)*ao, c.getZ(i)*ao]);
+      }
       if (remove) hidden.add(i);
     }
     const original = g.index.array.slice(),

@@ -16,6 +16,7 @@ const parts = [
   'interior',
   'targets',
   'bike',
+  'cockpit',
   'houses',
   'plots',
   'garage',
@@ -25,12 +26,17 @@ const parts = [
   'travel',
   'career',
   'audience',
+  'minds',
+  'npc-memory',
   'camera',
   'gallery',
   'tube-chat',
   'tube-photos',
   'tube-feed',
+  'tube-clips',
+  'movies',
   'wardrobe',
+  'poses',
   'journal',
   'atmosphere',
   'patrol',
@@ -68,6 +74,8 @@ const text = read('src/shell.html').replace(
   () =>
     all.slice(0, 2).join('') +
     script(read('assets.js')) +
+    script('const groundScans='+JSON.stringify(['grass_ground','leafy_grass','asphalt_02','gravel_road','rock_face'].map(name=>
+      'data:image/jpeg;base64,'+fs.readFileSync('assets/'+name+'.jpg').toString('base64')))+';') +
     script('const presets=' + JSON.stringify(maps) + ';') +
     all.slice(2).join(''),
 );

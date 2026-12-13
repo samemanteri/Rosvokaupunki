@@ -1238,6 +1238,24 @@
       #phone[data-skin="2"],#phone .pk-skin[data-skin="2"]{background:radial-gradient(circle at 76% 10%,#cf6339,#77333f 38%,#24152f 90%)}
       #phone[data-skin="3"],#phone .pk-skin[data-skin="3"]{background:linear-gradient(135deg,#673c92,#4b4880 45%,#221937)}
       #phone[data-skin="4"],#phone .pk-skin[data-skin="4"]{background:linear-gradient(160deg,#333d40,#10141b 70%)}
+      #pose-layout{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:18px;align-items:center}
+      #pose-print{width:100%;border-radius:8px;display:block}
+      #pose-options{display:grid;gap:8px}
+      #pose-options button{text-align:left}
+      #pose-hud{position:fixed;right:3vw;top:20%;width:min(235px,32vw,36vh);pointer-events:none;z-index:8;box-shadow:0 12px 38px #09111d70;transform:rotate(3deg)}
+      @media(max-width:620px){#pose-layout{display:block}#pose-print{width:min(100%,26vh);margin:0 auto 10px}#pose-options{grid-template-columns:1fr 1fr}#pose-options p{grid-column:1/-1}}
+      #lens-video{position:absolute;top:48%;right:12px;background:#1a2134eb;border:1px solid #ff839a;color:#ff9daf;padding:12px;border-radius:22px;font-weight:bold}
+      #lens-video.filming{background:#bc2047;color:white}
+      .movie-panel video{width:100%;aspect-ratio:16/9;background:#071320;object-fit:contain}
+      .movie-panel input,.movie-panel .tube-card .album-row{margin:8px 12px;min-width:0}
+      .movie-panel input{background:#10222f;color:white;border:1px solid #7396a9;padding:10px;border-radius:8px}
+      .tube-tabs{flex-wrap:wrap}
+      #view-mode,#lens-mode{position:absolute;right:0;bottom:calc(100% + 8px);padding:9px 13px;border:1px solid #97ffdb55;background:#102432ed;color:#9ffbda;font-weight:bold;border-radius:20px;white-space:nowrap;pointer-events:auto}
+      #lens-mode{right:12px;bottom:auto;top:calc(48% + 52px)}
+      .touring #lens-mode{display:none}
+      #lift-panel button{display:block;width:100%;margin:9px 0;padding:15px;text-align:left;background:#254659;color:white;border:1px solid #638798}
+      #lift-panel button:disabled{background:#123a38;color:#84ffdc}
+      #lift-panel button:hover:not(:disabled){background:#397265}
     </style>
   </head>
   <body>
@@ -1245,7 +1263,7 @@
     <div id="shade"></div>
     <div class="glass" id="stats">
       <div id="cash">
-        <span id="money">150</span> €
+        <span id="money">150</span> € <small id="test-badge" hidden style="color:#ffca66">TESTI</small>
         <div id="gameTime"></div>
       </div>
       <div style="border-left: 1px solid #ffffff33; padding-left: 13px">
@@ -1279,7 +1297,7 @@
       <progress hidden id="danger" max="1.3"></progress>
     </div>
     <div id="bottom" class="glass">
-      <span id="status"></span><span id="driveInfo" hidden></span><span id="speed"></span
+      <button id="view-mode" title="Vaihda kuvakulmaa (F2)">F2 · Takaa</button><span id="status"></span><span id="driveInfo" hidden></span><span id="speed"></span
       ><span id="unit" class="label"></span>
     </div>
     <div id="prompt" class="glass" hidden></div>
@@ -1326,6 +1344,8 @@
       <div id="live-chat" hidden><small>PELINSISÄINEN CHAT</small><div id="live-history" role="log" aria-label="Katsojien viestit"></div>
         <form id="live-form"><input id="live-input" maxlength="100" aria-label="Viesti katsojille" placeholder="Kokeile sanokaa 67" autocomplete="off"/><button id="live-send" type="submit">Lähetä</button></form>
       </div>
+      <button id="lens-mode" title="Vaihda kuvakulmaa (F2)">F2 · Silmin</button>
+      <button id="lens-video" title="Kuvaa enintään 30 sekuntia">● Video</button>
       <div id="lens-controls">
         <button id="lens-gallery" title="Avaa galleria" aria-label="Galleria"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="4"/><circle cx="8" cy="9" r="2"/><path d="M3 18l5-5 3 3 5-6 6 7"/></svg><span>Galleria</span></button>
         <div class="lens-zoom"><button id="lens-less" aria-label="Loitonna">−</button><button id="lens-scale" title="Palauta suurennus">1×</button><button id="lens-more" aria-label="Lähennä">+</button></div>
@@ -1354,7 +1374,9 @@
           <div id="sheet"></div>
         </section>
         <section id="dest">
-          <h1>Matkusta</h1>
+          <h1>Suuri kartta</h1>
+          <p>Aja rajan yli viereiseen kaupunkiin. Keltainen piste näyttää sijaintisi. Paina kaupunkia pikamatkustaaksesi jalan.</p>
+          <canvas id="districts" width="800" height="1600" aria-label="Kahdeksan kaupungin kartta, pohjoinen ylhäällä" style="display:block;width:min(100%,32vh);height:auto;margin:12px auto;cursor:pointer;border-radius:12px"></canvas>
           <form id="search">
             <input
               id="place"
@@ -1382,7 +1404,17 @@
             Esc-näppäimellä.</small
           >
         </section>
+        <section id="lift-panel" hidden></section>
         <section id="guide">
+          <details id="test-settings" style="margin:15px 0;padding:12px;background:#0b1c29;border-radius:12px">
+            <summary style="cursor:pointer;color:var(--mint);font-weight:bold">Testaustila · ∞ €</summary>
+            <p>Rajaton raha ja oma tallennus. Ensimmäinen testi alkaa tavallisen pelisi kopiosta. Tilan vaihto lataa pelin uudelleen.</p>
+            <form id="test-form" autocomplete="off">
+              <input id="test-code" type="password" maxlength="64" placeholder="Salainen koodi" aria-label="Testitilan koodi" style="max-width:100%;margin-bottom:8px" autocomplete="off">
+              <button id="test-switch" type="submit">Avaa testaustila</button>
+              <div id="test-note" role="status" style="color:#ffb088"></div>
+            </form>
+          </details>
           <h1>Ohjaimet</h1>
           <div id="keys">
             <div><kbd>J</kbd><kbd>N</kbd></div>
@@ -1403,6 +1435,8 @@
             <span>Automaattikävely · Jatkuva juoksu</span>
             <div><kbd>L</kbd><kbd>V</kbd><kbd>F</kbd></div>
             <span>Rajoitin · Ajovalot · Äänimerkki</span>
+            <div><kbd>2</kbd><kbd>3</kbd></div>
+            <span>Poseeraukset ja etsintäkuvat · Esitä valittu poseeraus</span>
             <div><kbd>Y</kbd></div>
             <span>Muokkaa hahmoa, käännä esikatselua ja tallenna tyyli</span>
             <div><kbd>I</kbd></div>
@@ -1411,6 +1445,7 @@
             <span>Pidä pohjassa ilmapartion aikana. Neljä pulssia pakottaa kopterin laskeutumaan.</span>
             <div><kbd>C</kbd><kbd>X</kbd></div>
             <span>Kameran etäisyys · Keskitä kamera</span>
+            <div><kbd>F2</kbd></div><span>Vaihda näkymää · takaa, edestä tai omin silmin. Toimii myös videolla.</span>
             <div><kbd>W A S D</kbd></div>
             <span>Liiku tai aja · S jarruttaa ja peruuttaa</span>
             <div><kbd>Shift</kbd></div>

@@ -221,6 +221,7 @@ function extraKey(e) {
     case 'KeyX':
       cam.orbit = 0;
       cam.yaw = player.heading;
+      cam.eyePitch = 0;
       cam.pitch = 0.195;
       cam.reach = null;
       break;
@@ -267,7 +268,7 @@ function extraHud() {
       (limiter ? ' LIM' : '') +
       (lamps ? ' · VALOT' : '') +
       ' · ' +
-      'Kunto 100 %' +
+      (driftTuned(v) ? 'Drift-kit' : 'Kunto 100 %') +
       (v.drift ? ' · DRIFT' : v.skid ? ' · JARRU' : '');
     $('driveInfo').style.color = v.drift ? '#81f1ff' : '#ffdc91';
     $('speed').style.color = abs(v.speed) * 3.6 > limitKmh + 0.5 ? '#ff8a72' : 'white';

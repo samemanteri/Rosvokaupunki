@@ -1,12 +1,17 @@
 // The steering angle changes the chassis first. The tyre contact patch recovers grip over time.
+function driftTuned(c) {
+  return !!c.owned && property.driftKit[c.kind] === true;
+}
 function traction(c, v, turnRate, steer, brake, opposing, dt) {
   const bike = c.kind === 'bike',
     speed = abs(v);
   const slide = (keys.ShiftLeft || keys.ShiftRight || brake) && steer && speed > 4;
+  const tuned = driftTuned(c) && v > 0;
   const wet = weatherNow() === 'rain';
-  const grip = (slide ? (bike ? 2.45 : 1.75) : speed < 3 ? 22 : 13) * (wet ? 0.76 : 1);
-  const yaw = turnRate * (slide ? 1.32 : 1);
-  const limit = bike ? 0.53 : 0.76;
+  const slidingGrip = tuned ? (bike ? 1.68 : 1.14) : (bike ? 2.45 : 1.75);
+  const grip = (slide ? slidingGrip : speed < 3 ? 22 : 13) * (wet ? 0.76 : 1);
+  const yaw = turnRate * (slide ? (tuned ? 1.46 : 1.32) : 1);
+  const limit = tuned ? (bike ? 0.65 : 0.94) : (bike ? 0.53 : 0.76);
   c.slip = clamp(((c.slip || 0) - yaw * dt) * Math.exp(-grip * dt), -limit, limit) * min(1, speed / 3);
   c.drift = abs(c.slip) > 0.145 && speed > 3;
   c.skid = c.drift || (speed > 2.8 && (brake || opposing));

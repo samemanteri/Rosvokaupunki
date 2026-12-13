@@ -160,12 +160,41 @@ function lensZoom(value) {
   camera.updateProjectionMatrix();
   $('lens-scale').textContent = finder.zoom.toLocaleString('fi-FI') + '×';
 }
+function viewMode() {
+  return finder.open ? finder.mode : cam.mode;
+}
+function viewLabels() {
+  const names = ['Takaa','Edestä','Silmin'];
+  $('view-mode').textContent = 'F2 · ' + names[cam.mode || 0];
+  $('lens-mode').textContent = 'F2 · ' + (finder.selfie ? 'Selfie' : names[finder.mode ?? 2]);
+}
+function cycleView() {
+  if (!ready || paused || tour.site) return;
+  if (finder.open) {
+    if (finder.selfie) flipLens();
+    finder.mode = (finder.mode + 1) % 3;
+    finder.pitch = 0.025;
+  } else {
+    cam.mode = (cam.mode + 1) % 3;
+    saveGame();
+  }
+  cam.eyePitch = 0;
+  cam.reach = null;
+  cam.orbit = 0;
+  if (player.inCar) cam.yaw = player.heading;
+  viewLabels();
+  updateCamera(0);
+  placeLens();
+}
+$('view-mode').onclick = $('lens-mode').onclick = function(){ this.blur(); cycleView(); };
 function openFinder() {
   if (activeDispute()) return;
   if (!ready || paused || finder.open) return;
   if (inCustody()) return lockedNotice();
   if (player.robbing) return toast('Päätä nykyinen toiminto ensin');
   finder.open = true;
+  finder.mode = player.inCar ? 0 : 2;
+  viewLabels();
   finder.anchor = null;
   finder.selfie = false;
   finder.side = 0;
@@ -183,6 +212,7 @@ function openFinder() {
   placeLens();
 }
 function closeFinder() {
+  stopMovie();
   if (!finder.open) return;
   leaveSight();
   finder.deskTime = 0;
@@ -209,6 +239,8 @@ function flipLens() {
   if (!finder.open || player.inCar || tour.site) return;
   finder.deskTime = 0;
   finder.selfie = !finder.selfie;
+  finder.mode = 2;
+  viewLabels();
   finder.side = 0;
   finder.pitch = finder.selfie ? 0.12 : 0.025;
   lensZoom(1);
@@ -219,7 +251,7 @@ function flipLens() {
 }
 $('lens-flip').onclick = flipLens;
 function placeLens() {
-  if (!finder.open || player.inCar) return;
+  if (!finder.open || player.inCar || finder.mode !== 2) return;
   const y = floorY(player.x, player.y) + player.jumpY;
   player.group.visible = finder.selfie;
   if (finder.selfie) {
@@ -268,7 +300,7 @@ function finderHud() {
   document.body.classList.toggle('onstream', live);
   document.body.classList.toggle('lens-route', !!activeStop() && !room);
   $('lens-city').textContent = tour.site?.name || (studioReady() ? 'Striimaamo' : world.name);
-  $('lens-type').textContent = live ? 'STRIIMI' : 'KUVA';
+  $('lens-type').textContent = live ? 'STRIIMI' : recording ? 'VIDEO' : 'KUVA';
   $('lens-job').hidden = !!w;
   $('live-data').hidden = $('live-chat').hidden = !live;
   if (!live) return;

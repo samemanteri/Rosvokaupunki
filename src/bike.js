@@ -123,6 +123,7 @@ function motorcycle(x, y, heading, ctrl, paint) {
     body,
     shade,
     rider,
+    helmet,
     tires,
     paint,
     panels,

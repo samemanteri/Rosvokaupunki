@@ -70,11 +70,11 @@ function photoButton(meta) {
 function snapPicture() {
   if (!ready || paused) return;
   if (tour.site) renderSight();
-  else renderer.render(scene, camera);
+  else renderDrive();
   savePicture();
 }
-function savePicture(fan = null) {
-  const surface = renderer.domElement,
+function savePicture(fan = null, poster = null) {
+  const surface = poster || renderer.domElement,
     canvas = document.createElement('canvas');
   canvas.width = 410;
   canvas.height = 274;
@@ -99,11 +99,11 @@ function savePicture(fan = null) {
   book.photos++;
   if (fan) book.fanPhotos++;
   const before = book.work;
-  if (!fan) checkStop('photo');
+  if (!fan && !poster) checkStop('photo');
   const notify = before === book.work;
   saveGame();
   tone(700, 0.11, 0.24);
-  if (notify) toast('Kuva otettu · Tallennetaan…', 1400);
+  if (notify && !poster) toast('Kuva otettu · Tallennetaan…', 1400);
   // Start encoding in the render task, then serialize writes so immediate gallery opens see every photo.
   photoAlbum.writes = photoAlbum.writes.then(async () => {
     const blob = await encoded;
@@ -124,6 +124,7 @@ function savePicture(fan = null) {
   });
 }
 function releasePhoto() {
+  clearMovies();
   if (photoAlbum.url) URL.revokeObjectURL(photoAlbum.url);
   photoAlbum.url = null;
 }
@@ -140,7 +141,7 @@ function openGallery(from = 'camera') {
   openMenu(false);
   $('guide').hidden = true;
   $('dialog').classList.add('album');
-  let channel = from === 'tube',
+  let channel = from === 'tube' || from === 'videos',
     fansOnly = false;
   const root = $('gallery');
   root.hidden = false;
@@ -257,6 +258,8 @@ function openGallery(from = 'camera') {
       nav.setAttribute('aria-label', 'Mun Tube');
       const posts = btn(nav, 'Omat kuvat', list);
       const feed = btn(nav, 'Muiden kuvat', () => showFeed());
+      const movies = btn(nav, 'Videot', () => { change(movies); moviePanel(root); });
+      movies.id = 'tube-videos';
       const messages = btn(nav, 'Chatti', () => showChat());
       const fans = btn(nav, 'Fanit', () => {
         change(fans);
@@ -272,6 +275,7 @@ function openGallery(from = 'camera') {
       messages.id = 'tube-chat';
       posts.setAttribute('aria-current', 'page');
       function change(button) {
+        clearMovies();
         ++photoAlbum.view;
         closeTubeChat();
         while (root.lastElementChild !== nav) root.lastElementChild.remove();
@@ -291,6 +295,7 @@ function openGallery(from = 'camera') {
         feed.textContent = 'Muiden kuvat';
       }
       if (book.tube.unread.length) ui(feed, 'small', book.tube.unread.length, 'tube-badge');
+      if (from === 'videos') { from='tube'; movies.click(); return; }
       tubePreview(root, showFeed);
       ui(root, 'p', (book.look.name || 'Oma kanava') + ' · Pelin sisäiset julkaisut ja kommentit');
     }
@@ -351,6 +356,7 @@ function openGallery(from = 'camera') {
       false,
       'channel-link',
     ).id = 'album-toggle';
+    if (!channel) btn(actions,'Videot',()=>openGallery('videos')).id='gallery-videos';
     if (!channel && (fanTotal || fansOnly))
       btn(actions, fansOnly ? 'Kaikki kuvat' : 'Fanikuvat · ' + fanTotal, () => {
         fansOnly = !fansOnly;

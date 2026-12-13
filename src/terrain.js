@@ -98,11 +98,18 @@ function planStreets() {
     }
   if (!roads.length) throw Error('Ei kulkukelpoisia katuja');
 }
+// Poly Haven scans, reused by every city. Keep road paint and crossings on top.
+const scannedGround = groundScans.map(url=>{
+  const tex=new T.TextureLoader().load(url);
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;
+  tex.anisotropy=min(4,renderer.capabilities.getMaxAnisotropy());
+  return tex;
+});
 let minimap;
 function mapPaint(c, res, mini, cx = 0, cy = 0, extent = 1200) {
   const s = res / extent;
   c.setTransform(s, 0, 0, -s, res / 2 - cx * s, res / 2 + cy * s);
-  c.fillStyle = mini ? '#182a31' : '#818561';
+  c.fillStyle = mini ? '#182a31' : '#748353';
   c.fillRect(-600, -600, 1200, 1200);
   if (!mini) {
     for (let i = 0; i < 5800; i++) {
@@ -247,9 +254,37 @@ function surface() {
     for (let k = 0; k < 11; k++) line.push([(x += range(-3, 6)), (y += range(-1, 6))]);
     canvasLine(detail, line, 0.6, '#28242160');
   }
+  // Independent detail channels for stone, blades and patchy growth. No world RNG changes.
+  const blades = canvas(512), patches = canvas(512), seed = prng(8109);
+  for(const layer of [blades, patches]){
+    layer.fillStyle='#808080';
+    layer.fillRect(0,0,512,512);
+    const fine=layer===blades;
+    for(let i=0;i<(fine?19000:650);i++){
+      const x=seed()*512,y=seed()*512;
+      layer.fillStyle=seed()<.5?'rgba(26,26,26,.48)':'rgba(242,242,242,.5)';
+      const w=fine? .6+seed() : 3+seed()*15;
+      const h=fine? 2+seed()*6 : w*1.35;
+      const angle=seed()*3.14;
+      layer.beginPath();
+      for(const dx of (x<40?[0,512]:x>472?[0,-512]:[0])){
+        for(const dy of (y<40?[0,512]:y>472?[0,-512]:[0])){
+          layer.moveTo(x+dx,y+dy);
+          layer.ellipse(x+dx,y+dy,w,h,angle,0,TAU);
+        }
+      }
+      layer.fill();
+    }
+  }
+  const pixels=detail.getImageData(0,0,512,512);
+  for(const [offset,layer] of [[1,blades],[2,patches]]){
+    const src=layer.getImageData(0,0,512,512).data;
+    for(let i=0;i<src.length;i+=4)pixels.data[i+offset]=src[i];
+  }
+  detail.putImageData(pixels,0,0);
   const tex = texture(detail, true);
   tex.encoding = T.LinearEncoding;
-  const m = new T.MeshPhongMaterial({ map: texture(ctx), specular: 0x0c0b09, shininess: 9 });
+  const m = new T.MeshPhongMaterial({ map: texture(ctx), specular: 0x040505, shininess: 15 });
   m.userData.detail = tex;
   const hi = canvas(2048),
     center = new T.Vector2(10000, 10000),
@@ -265,19 +300,39 @@ function surface() {
     near.needsUpdate = true;
   };
   m.onBeforeCompile = (s) => {
+    s.uniforms.scans={value:scannedGround.slice(0,4)};
     s.uniforms.grit = { value: tex };
     s.uniforms.sharp = { value: near };
     s.uniforms.origin = { value: center };
     s.fragmentShader =
-      'uniform sampler2D grit;uniform sampler2D sharp;uniform vec2 origin;\n' +
+      'uniform sampler2D scans[4];uniform sampler2D grit;uniform sampler2D sharp;uniform vec2 origin;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
  vec2 uvN=((vUv-.5)*1200.-origin)/168.;
  vec3 nearColor=mapTexelToLinear(texture2D(sharp,uvN+.5)).rgb;
  diffuseColor.rgb=mix(nearColor,diffuseColor.rgb,smoothstep(.415,.499,max(abs(uvN.x),abs(uvN.y))));
- vec2 t=vUv*210.;float a=texture2D(grit,t).r-.5;float b=texture2D(grit,t*.18).r-.5;
- diffuseColor.rgb*=1.+a*1.35+b*.93;`,
+ vec2 t=vUv*210.;
+ vec3 grain=texture2D(grit,t).rgb-.5;
+ vec3 wear=texture2D(grit,mat2(.8,.6,-.6,.8)*t*.31).rgb-.5;
+ float patches=texture2D(grit,t*.086).b-.5;
+ vec3 base=diffuseColor.rgb;
+ float lawn=smoothstep(.002,.035,base.g-base.r)*smoothstep(.02,.07,base.g-base.b);
+ float tar=1.-smoothstep(.08,.18,base.g);
+ float variation=.42*grain.b+.54*wear.b+.68*patches;
+ vec3 grassTint=mix(vec3(.64,.77,.57),vec3(1.37,1.19,.95),clamp(.42+variation,0.,1.));
+ vec3 paving=vec3(1.+grain.r*1.64+wear.r*.94+variation*(.10+.23*tar));
+ vec3 meadow=grassTint*max(.35,1.+grain.g*1.04+wear.g*.29);
+ vec2 groundUV=vUv*1200.;
+ vec3 turf=texture2D(scans[0],groundUV/6.4).rgb;
+ vec3 leaves=texture2D(scans[1],groundUV/4.5).rgb;
+ vec3 asphalt=texture2D(scans[2],groundUV/5.).rgb;
+ vec3 gravel=texture2D(scans[3],groundUV/3.8).rgb;
+ vec3 greens=mix(turf*vec3(1.02,1.22,.96),leaves*vec3(.69,.86,.61),.38+.28*patches);
+ vec3 road=mix(base*paving,asphalt*asphalt*.53*(1.+variation*.16),tar*.81);
+ float dirt=smoothstep(.055,.19,base.r-base.b)*smoothstep(.085,.18,base.r)*(1.-lawn);
+ road=mix(road,base*gravel*vec3(1.97,2.52,3.2),dirt*.92);
+ diffuseColor.rgb=mix(road,greens*greens*meadow*.94,lawn);`,
       );
   };
   const g = new T.PlaneGeometry(1200, 1200, 300, 300);

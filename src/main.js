@@ -71,6 +71,8 @@ addEventListener('keydown', (e) => {
       keys[e.code] = true;
     return;
   }
+  if (e.code === 'F3' && room?.plan?.villa) { e.preventDefault(); mansionLift(); return; }
+  if (e.code === 'F2') { e.preventDefault(); cycleView(); return; }
   if (activeDispute() && ['Enter', 'Digit4', 'Digit5', 'Digit6', 'KeyR', 'KeyG'].includes(e.code)) return;
   if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') {
     e.preventDefault();
@@ -81,6 +83,8 @@ addEventListener('keydown', (e) => {
     flipLens();
     return;
   }
+  if (!finder.open && !room?.civic && e.code === 'Digit2') return poseMenu();
+  if (!finder.open && !room?.civic && e.code === 'Digit3') return playEntrance();
   if (!finder.open && !room && e.code === 'Digit1') return startDispute();
   if (!finder.open && e.code === 'Digit7') return reportDispute();
   if (!finder.open && e.code === 'Digit6') return studioLaunch();
@@ -91,6 +95,7 @@ addEventListener('keydown', (e) => {
     sayLine();
     return;
   }
+  if (e.code === 'KeyO' && layoutNow()?.penthouse && !layoutNow().upper && !onStairs()) return openGallery('videos');
   if (e.code === 'KeyO') {
     openComputer();
     return;
@@ -102,6 +107,10 @@ addEventListener('keydown', (e) => {
   }
   if (finder.open && e.code === 'KeyH') return;
   if (finder.open && ['KeyE', 'KeyF', 'KeyR', 'KeyZ'].includes(e.code)) closeFinder();
+  if (e.code === 'KeyF') {
+    const bay = villaBay();
+    if (bay) return useVillaBay(bay);
+  }
   keys[e.code] = true;
   if (room?.market && e.code === 'KeyT') {
     if (atMarketTill()) {
@@ -153,7 +162,8 @@ $('c').onpointermove = (e) => {
   const delta = (e.clientY - ly) * 0.004 * book.prefs.sensitivity * (book.prefs.invert ? -1 : 1);
   if (tour.site) tour.tilt = clamp(tour.tilt + delta / finder.zoom, -1.2, 1.2);
   else if (finder.open && finder.selfie) finder.pitch = clamp(finder.pitch + delta, -0.5, 0.6);
-  else if (finder.open && !player.inCar) finder.pitch = clamp(finder.pitch + delta, -1.23, 1.23);
+  else if (viewMode() === 2 && !finder.open) cam.eyePitch = clamp((cam.eyePitch || 0) + delta, -1.2, 1.2);
+  else if (finder.open && finder.mode === 2) finder.pitch = clamp(finder.pitch + delta, -1.23, 1.23);
   else cam.pitch = clamp(cam.pitch + delta, -0.06, 0.78);
   lx = e.clientX;
   ly = e.clientY;
@@ -262,6 +272,7 @@ function updateHUD() {
           ? 'Lähikauppa'
           : room.civic
             ? publicSites[room.civic].name
+            : layoutNow()?.penthouse ? (layoutNow().upper ? '4. kerros' : '3. kerros')
             : room.plan?.floors === 2
               ? onStairs()
                 ? 'Portaissa'
@@ -282,7 +293,15 @@ function updateHUD() {
     saveGame();
     lastSave = clock;
   }
-  if (edgeReady && !room && max(abs(player.x), abs(player.y)) > 489 && !paused) {
+  const reach = max(abs(player.x), abs(player.y));
+  const eastWest = abs(player.x) >= abs(player.y);
+  const nextDistrict = !room && reach > 365 && neighbour(eastWest ? Math.sign(player.x) : 0, eastWest ? 0 : Math.sign(player.y));
+  const locationLabel = nextDistrict && edgeReady
+    ? nextDistrict.name + ' · ' + Math.max(0, Math.ceil(489 - reach)) + ' m'
+    : world.name;
+  if ($('locname').textContent !== locationLabel) $('locname').textContent = locationLabel;
+  if (edgeReady && !room && reach > 489 && !paused) {
+    if (crossDistrict()) return;
     openMenu(true);
     $('error').textContent = 'Olet kartan reunalla. Voit jatkaa verkon kautta lähialueelle.';
     const btn = document.createElement('button');
@@ -312,6 +331,7 @@ function frame(t) {
   }
   if (!room && max(abs(player.x), abs(player.y)) < 465) edgeReady = true;
   if (!player.inCar) pose(player, player.speed, dt);
+  tickEntrance(dt);
   if (!room) {
     paintNear(player.x, player.y);
     for (let p of peds) {
@@ -330,7 +350,8 @@ function frame(t) {
   atmosphere(dt);
   updateHUD();
   finderHud();
-  renderer.render(scene, camera);
+  renderDrive();
+  if (recording) recording.frame();
   speechFrame();
 }
 async function boot() {
@@ -352,8 +373,12 @@ async function boot() {
     let s = snapshot(),
       legacy = read('rosvo_money');
     player.money = s?.money ?? (Number.isFinite(legacy) && legacy >= 0 ? legacy : 150);
+    // The test wallet never depletes. Infinity is only used in memory.
+    if (testMode) Object.defineProperty(player,'money',{get:()=>Infinity,set:()=>{}});
     player.wanted = s?.wanted || 0;
     cooldowns = s?.cooldowns || {};
+    cam.mode = [1,2].includes(s?.viewMode) ? s.viewMode : 0;
+    viewLabels();
     restoreProperty(s?.property);
     readBook(s?.book);
     const savedMap =

@@ -177,7 +177,7 @@ function parkModel(id) {
   const ball = (c, x, y, z, w, h = w, d = w, ry = 0) =>
     add(new T.IcosahedronGeometry(1, 0), c, x, y, z, w, h, d, 0, ry);
   const rock = (c, x, y, z, w, h, d, rough = 0.16) => {
-    const g = new T.IcosahedronGeometry(1, 1),
+    const g = new T.IcosahedronGeometry(1, id < 10 ? 4 : 1),
       p = g.attributes.position;
     const phase = rng() * 6;
     for (let i = 0; i < p.count; i++) {
@@ -1213,6 +1213,20 @@ function plantParks() {
     items = (level.userData.parkItems = []);
   const rng = prng(11719 + floor(world.lat * 1e4) + floor(world.lon * 1e4));
   const material = new T.MeshLambertMaterial({ vertexColors: true });
+  const granite = new T.MeshLambertMaterial({vertexColors:true});
+  granite.onBeforeCompile=s=>{
+    s.uniforms.stone={value:scannedGround[4]};
+    s.vertexShader='varying vec3 localStone;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalStone=position;');
+    s.fragmentShader='varying vec3 localStone;uniform sampler2D stone;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 p=localStone*1.35;
+      vec3 w=abs(normalize(cross(dFdx(p),dFdy(p))));
+      w*=w;
+      vec3 fleck=w.x*texture2D(stone,p.yz).rgb+w.y*texture2D(stone,p.xz).rgb+w.z*texture2D(stone,p.xy).rgb;
+      float mineral=dot(fleck,vec3(.38,.47,.15));
+      diffuseColor.rgb*=clamp(.19+mineral*mineral*4.9,.26,1.55);
+    `);
+  };
+  granite.extensions={derivatives:true};
   const wet = world.water.map((g) => ({
     g,
     l: Math.min(...g.map((p) => p[0])),
@@ -1246,7 +1260,7 @@ function plantParks() {
   function plant(id, x, y, angle, scale = 1) {
     const model = parkModel(id),
       r = model.radius * scale;
-    const o = mesh(model.geometry, material, level, true);
+    const o = mesh(model.geometry, id < 10 ? granite : material, level, true);
     o.name = model.name;
     o.position.set(x, height(x, y), -y);
     o.rotation.y = angle;
@@ -1375,6 +1389,25 @@ function plantParks() {
           [x + 0.12 * sin(t), h + size, -y + 0.12 * cos(t)],
           c,
         );
+      }
+    }
+  }
+  // Low meadow clumps beside the paths, in the existing grass draw call.
+  for (const park of parks) {
+    if (park.theme === 7) continue;
+    const scatter = prng(8520 + park.theme);
+    for (let i = 0; i < 260; i++) {
+      const dx = (scatter() - 0.5) * 10.4, dy = (scatter() - 0.5) * 10.4;
+      if (abs(dx) < 1.15 || dx * dx + dy * dy > 26) continue;
+      const x = park.cx + dx, y = park.cy + dy;
+      const h = height(x, y) - 0.014;
+      const shade = col([0x71893c, 0x94a945, 0x596f2d, 0xa39f50][i % 4]);
+      for (let j = 0; j < 8; j++) {
+        const a = scatter() * TAU, r = scatter() * 0.12;
+        const u = x + sin(a) * r, v = -y + cos(a) * r;
+        const w = 0.012 * cos(a), d = 0.012 * sin(a);
+        grass.tri([u-w,h,v+d], [u+w,h,v-d],
+          [u+0.048*sin(a),h+0.056+scatter()*0.094,v+0.048*cos(a)], shade);
       }
     }
   }

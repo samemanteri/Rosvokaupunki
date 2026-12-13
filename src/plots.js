@@ -84,7 +84,9 @@ function restorePlots(saved) {
       const o = saved.find((item) => item && item.lat === p.lat && item.lon === p.lon && item.id === p.id);
       if (!o) continue;
       const model = Number.isInteger(o.model) && housePlans[o.model] ? o.model : null;
-      property.plots.push({ lat: p.lat, lon: p.lon, id: p.id, model });
+      const parked = housePlans[model]?.villa && ['bike','car'].includes(o.parked) &&
+        !property.plots.some(d=>d.parked===o.parked) ? o.parked : null;
+      property.plots.push({ lat: p.lat, lon: p.lon, id: p.id, model, parked });
       if (model !== null) property.homes.push(houseRecord(p, model));
     }
 }
@@ -106,7 +108,7 @@ function lotSign(p) {
   c.fillText(plan ? plan.name : deed ? 'OMA TONTTI' : 'MYYTÄVÄNÄ', 256, 135, 474);
   c.font = '600 34px Segoe UI';
   c.fillText(
-    plan ? 'F  ·  Sisään ovelta' : deed ? 'K  ·  Rakenna' : p.price + ' €   /   K  ·  Kauppa',
+    plan?.villa ? 'F  ·  Koti / autotalli' : plan ? 'F  ·  Sisään ovelta' : deed ? 'K  ·  Rakenna' : p.price + ' €   /   K  ·  Kauppa',
     256,
     207,
   );
@@ -130,7 +132,7 @@ function erectHouse(p, plan) {
   // Include projecting porch columns in collisions, keep the approach to the door clear.
   const aw = [0, 2.9, plan.w * 0.81, 0, plan.w * 0.52, plan.w * 0.91][plan.variant],
     projection = [0, 1.38, 1.77, 0, 1.48, 1.71][plan.variant];
-  if (aw)
+  if (aw && !plan.villa)
     for (const side of [-1, 1]) {
       const q = lotPoint(p, side * (aw / 2 - 0.1), plan.d / 2 + projection - 0.11);
       indexBlock({ ...q, x0: q.x, x1: q.x, y0: q.y, y1: q.y, radius: 0.13 });
@@ -153,7 +155,7 @@ function erectHouse(p, plan) {
     x1: max(...xs),
     y0: min(...ys),
     y1: max(...ys),
-    levels: plan.floors,
+    levels: plan.storeys,
     custom: true,
   };
   indexBlock(b);
@@ -174,11 +176,17 @@ function erectHouse(p, plan) {
   doors.push(door);
   lastMap = -1;
 }
+function equipMansion(p) {
+  const decor = book.decor[nickKey(p)] ??= {};
+  decor.studio = 3;
+  decor.accent ??= 0xffba57;
+}
 function placeLots() {
   const lots = (level.userData.lots = townLots(world));
   for (const p of lots) {
     lotSign(p);
     const plan = housePlans[lotDeed(p)?.model];
+    if (plan?.villa) equipMansion(p);
     if (plan) erectHouse(p, plan);
   }
 }
@@ -231,6 +239,7 @@ function visitLot(p, buildId = null) {
     erectHouse(p, plan);
     deed.model = plan.id;
     property.homes.push(houseRecord(p, plan.id));
+    if (plan.villa) equipMansion(p);
     player.money -= plan.price;
     lotSign(p);
   }
@@ -239,8 +248,8 @@ function visitLot(p, buildId = null) {
   cam.yaw = player.heading;
   cam.reach = null;
   cam.orbit = 0;
-  cam.pitch = plan?.floors === 2 ? -0.035 : 0.07;
-  cam.dist = plan?.floors === 2 ? 10.6 : 8.5;
+  cam.pitch = plan?.villa ? -0.06 : plan?.floors === 2 ? -0.035 : 0.07;
+  cam.dist = plan?.villa ? 11 : plan?.floors === 2 ? 10.6 : 8.5;
   guide = book.pin = null;
   lastMap = -1;
   paintNear(spot.x, spot.y);
@@ -334,7 +343,9 @@ function planPreview(canvas) {
     show(plan) {
       if (sample) disposeGroup(sample);
       sample = houseModel(plan);
-      sample.userData.center = plan.floors === 2 ? 3.42 : 2.13;
+      eye.zoom = plan.villa ? .74 : 1;
+      eye.updateProjectionMatrix();
+      sample.userData.center = plan.villa ? 6.85 : plan.floors === 2 ? 3.42 : 2.13;
       scene2.add(sample);
       draw();
     },
@@ -411,7 +422,7 @@ function plotShop() {
         b.disabled = built && value !== i;
         b.setAttribute('aria-pressed', String(value === i));
       });
-    label.textContent = plan.name + '  ·  ' + (plan.id + 1) + '/60';
+    label.textContent = plan.name + '  ·  ' + (plan.id + 1) + '/' + housePlans.length;
     info.textContent =
       plan.desc +
       ' · ' +
@@ -419,8 +430,9 @@ function plotShop() {
       ' · ' +
       plan.area +
       ' m² · ' +
-      plan.floors +
+      plan.storeys +
       (plan.floors === 1 ? ' kerros' : ' kerrosta');
+    if(plan.villa) info.textContent += ' · F tallin ovella · ' + (deed?.parked ? modelsForSale[deed.parked].title : '1 paikka autolle tai moottoripyörälle');
     preview.show(plan);
     const price = deed ? plan.price : p.price,
       missing = price - player.money;
@@ -473,4 +485,53 @@ function plotShop() {
     }
   }
   select(selected);
+}
+
+// A villa bay stores one owned ride. The vehicle itself is rebuilt from the garage save.
+function villaBay() {
+  if (room || player.robbing || player.jumpY > 0) return null;
+  for (const p of level.userData.lots || []) {
+    const plan = p.door?.plan;
+    if (!plan?.villa) continue;
+    const at = lotPoint(p, plan.w * .305, plan.d / 2);
+    const x = player.x - at.x, y = player.y - at.y;
+    const side = -x*p.ny+y*p.nx, front = x*p.nx+y*p.ny;
+    if (front < 0 || front > (player.inCar ? 6 : 3.8) || abs(side) > (player.inCar ? 2.5 : 1.95)) continue;
+    return {p, deed:lotDeed(p), plan};
+  }
+}
+function useVillaBay(bay) {
+  const {p,plan,deed} = bay, c = player.inCar;
+  if (c) {
+    if (!c.owned) return toast('Talli on omille ajoneuvoille.');
+    if (abs(c.speed) > 1) return toast('Pysäytä ensin.');
+    if (deed.parked) return toast('Talli on täynnä.');
+    if (book.work) return toast('Päätä työ ennen pysäköintiä.');
+    const spot = [1.5,2,2.6].map(d=>lotPoint(p,plan.w*.305,plan.d/2+d))
+      .find(q=>!blocked(q.x,q.y,.4)&&!cars.some(o=>o!==c&&intersectsCar(o,q.x,q.y,.4)));
+    if (!spot) return toast('Tallin edessä on este.');
+    deed.parked = c.kind;
+    player.inCar = null;
+    stopMotion();
+    cars.splice(cars.indexOf(c),1);
+    disposeGroup(c.g);
+    Object.assign(player,spot,{heading:p.angle+PI});
+    cam.orbit=0;cam.reach=null;cam.yaw=player.heading;
+    pose(player,0,0);
+  } else {
+    const kind = deed.parked;
+    if (!kind) return toast('Aja oma auto tai pyörä ovelle ja paina F.');
+    const spot = [3.1,3.8,4.6,5.3].map(d=>lotPoint(p,plan.w*.305,plan.d/2+d))
+      .find(q=>!hull(q.x,q.y,p.angle,kind==='bike') &&
+        !cars.some(o=>dist(o,q)<4.8)&&!peds.some(o=>dist(o,q)<2.6));
+    if (!spot) return toast('Piha on tukossa. Vapauta ajotie tai kutsu ajoneuvo K-valikosta.');
+    stopMotion();
+    const ride=ownedRide(kind,spot.x,spot.y,p.angle,'player');
+    player.inCar=ride;
+    Object.assign(player,spot,{heading:p.angle});
+    cam.yaw=p.angle;cam.orbit=0;cam.reach=null;
+    placeCar(ride,0);
+  }
+  updateCamera(0);
+  toast(saveGame() ? (c?'Tallissa · F ota ajoneuvo ulos':'Ajoneuvo pihalla') : 'Tallennus estyi');
 }

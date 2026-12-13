@@ -288,6 +288,8 @@ function getActions() {
   if (room?.civic) return civicHint();
   const c = player.inCar,
     a = player.robbing;
+  const bay = villaBay();
+  if (bay) return '<kbd>F</kbd> Autotalli · ' + (c ? 'Pysäköi' : bay.deed.parked ? 'Ota ulos · '+modelsForSale[bay.deed.parked].title : 'Vapaa paikka');
   if (a) return a.label + '… · Liike keskeyttää';
   if (c)
     return abs(c.speed) < 2.6 ? '<kbd>E</kbd> Poistu ' + (c.kind === 'bike' ? 'kyydistä' : 'autosta') : '';
@@ -296,20 +298,23 @@ function getActions() {
     car = !room && nearCar();
   const target = robTarget();
   if (room) {
+    if(layoutNow()?.penthouse && !layoutNow().upper && !onStairs()) hints.push('<kbd>O</kbd> Elokuvasali');
     if (computerReady())
       hints.push(
         studioTier()
           ? '<kbd>O</kbd> Tietokone　<kbd>6</kbd> Striimaa'
           : '<kbd>O</kbd> Pelaa tietokoneella　<kbd>K</kbd> Rakenna striimaamo',
       );
-    if (roomExitNear()) hints.push('<kbd>F</kbd> Ulos');
+    if(liftNear()) return '<kbd>F</kbd> Hissi · Valitse kerros';
+    if (roomExitNear()) hints.push(layoutNow()?.penthouse?'<kbd>F</kbd> Hissi':'<kbd>F</kbd> Ulos');
+    if(room.plan?.villa && !onStairs()) hints.push('<kbd>F3</kbd> Hissi');
     if (room.plan?.floors === 2)
       hints.push(
         onStairs()
           ? 'Portaat'
           : layoutNow().upper
-            ? 'Yläkerta · Portaat kartalla'
-            : 'Alakerta · Portaat kartalla',
+            ? (layoutNow().penthouse ? 'Sviitti' : 'Yläkerta · Portaat kartalla')
+            : (layoutNow().penthouse ? 'Portaat sviittiin' : 'Alakerta · Portaat kartalla'),
       );
     if (room.bank && !target)
       hints.push(available(room.bank) ? 'Siirry pankkitiskille' : 'Palaa ulko-ovelle');

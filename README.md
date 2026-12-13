@@ -1,12 +1,16 @@
 # Rosvokaupunki
 
-[**Pelaa selaimessa**](https://samemanteri.github.io/Rosvokaupunki/) · [Radio](https://samemanteri.github.io/Rosvokaupunki/Radio.html) · [Pelin ohjeet](KEHITYS.md) · [Julkaisut](https://github.com/samemanteri/Rosvokaupunki/actions/workflows/pages.yml)
+[**Pelaa selaimessa**](https://samemanteri.github.io/Rosvokaupunki/) · [Radio](https://samemanteri.github.io/Rosvokaupunki/Radio.html) · [Pelin ohjeet](KEHITYS.md) · [Julkaisut](https://github.com/samemanteri/Rosvokaupunki/releases)
 
 Rosvokaupunki on selaimessa pelattava avoimen maailman 3D-peli. Aloitat Helsingin keskustassa 150 euroa taskussa. Voit tutkia kahdeksaa suomalaista kaupunkia jalan, autolla tai moottoripyörällä. Katuverkko perustuu oikeisiin karttoihin.
 
-Miten tienaat ensimmäisen kotisi rahat? Voit tehdä keikkoja, striimata nähtävyyksiä tai kokeilla ryöstöä ja paeta poliisia. Säästöillä voit ostaa tontin, valita 60 talomallista ja rakentaa kotiin oman striimaamon.
+Miten tienaat ensimmäisen kotisi rahat? Voit tehdä keikkoja, striimata nähtävyyksiä tai kokeilla ryöstöä ja paeta poliisia. Säästöillä voit ostaa tontin, valita 66 talomallista ja rakentaa kotiin oman striimaamon.
 
 Liiku **WASD**-näppäimillä ja käännä kameraa vetämällä hiirellä. **E** vie ajoneuvoon ja takaisin ulos. **U** avaa puhelimen, **N** kartan ja **J** päiväkirjan. Peli toimii parhaiten tietokoneella selaimessa, jossa on WebGL-tuki.
+
+## Versio 1.1
+
+Avaa **M** nähdäksesi kaupunkien yhteisen kartan. **F2** vaihtaa kuvakulmaa. Valitse **K → Tontit ja talot → Luksus** rakentaaksesi nelikerroksisen kartanon. Paina **F** hissin ovella tai **F3** kartanossa ja valitse kerros.
 
 ## Miten peli tallentuu?
 

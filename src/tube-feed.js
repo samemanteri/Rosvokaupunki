@@ -32,6 +32,8 @@ function readTube(src) {
   const order = [...new Set([...ids(src?.order), ...tubeInitial])];
   return {
     order,
+    movies: Number.isInteger(src?.movies) ? clamp(src.movies,2,5) : 2,
+    movieLikes: Array.isArray(src?.movieLikes) ? src.movieLikes.filter(i=>Number.isInteger(i)&&i>=0&&i<5) : [],
     likes: [...new Set(ids(src?.likes))].filter((id) => order.includes(id)),
     unread: [...new Set(ids(src?.unread))].filter((id) => order.includes(id)),
     due: Number.isFinite(src?.due) ? clamp(src.due, 0, 60) : 60,
@@ -43,6 +45,7 @@ function publishFriend(post) {
   if (!t.unread.includes(post.id)) t.unread.push(post.id);
 }
 function tickTube(dt) {
+  tickMovies(dt);
   const t = book.tube;
   if (t.order.length === tubeEntries.length || (t.due -= dt) > 0) return;
   t.due = 60;

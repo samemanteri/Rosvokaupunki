@@ -75,13 +75,18 @@ function paintHomeMap(c, a) {
       c.fillRect(-a.X * m, (-a.hi + (i * (a.hi - a.lo)) / stairCount) * m, (a.X + a.rail) * m, 1.5);
     c.fillStyle = 'white';
     c.font = 'bold 20px Segoe UI';
-    c.fillText(upper ? '2 / 2' : '1 / 2', 292, 100);
+    c.fillText(room.plan.villa ? ((a.penthouse?3:1)+Number(upper))+' / 4' : upper ? '2 / 2' : '1 / 2', 292, 100);
+  }
+  if(room.plan.villa){
+    c.fillStyle='#ffe18c';c.font='bold 21px Segoe UI';
+    c.fillText('↕',2.28*m,(a.Y-.35)*m);
   }
   c.translate(player.x * m, -player.y * m);
 }
 function furnishPlan(door, box, hue) {
   const plan = door.plan,
     a = (roomScene.userData.layout = houseLayout(plan));
+  a.penthouse = !!roomScene.userData.penthouse;
   const { X, Y, rail, lo, hi, levels } = a;
   const white = 0xf5ebd6,
     timber = 0x9c6036,
@@ -150,9 +155,9 @@ function furnishPlan(door, box, hue) {
       if (plan.style !== 7 && plan.variant !== 2) part(0, h * 0.22, 0.166, width, 0.055, 0.084, white);
       part(0, -h / 2 - 0.085, 0.13, width + 0.26, 0.068, 0.28, timber);
     }
-    const wide = plan.variant === 2 || plan.style === 7;
+    const wide = plan.variant === 2 || plan.style === 7 || plan.villa;
     for (const s of [-1, 1]) {
-      pane(false, -1, s * plan.w * 0.305, 1.55, plan.w * (wide ? 0.315 : 0.225), wide ? 2.36 : 1.55);
+      if (!plan.villa || up || s > 0) pane(false, -1, s * plan.w * 0.305, 1.55, plan.w * (wide ? 0.315 : 0.225), wide ? 2.36 : 1.55);
       pane(false, 1, s * plan.w * 0.27, 1.56, plan.w * 0.33, 1.72);
       for (const sign of [-1, 1]) pane(true, sign, s * plan.d * 0.26, 1.58, plan.d * 0.255, 1.53);
     }
@@ -176,6 +181,9 @@ function furnishPlan(door, box, hue) {
     piece(center, 0.012, 0, rugW, 0.024, 3.42, hue);
     piece(center, 0.027, 0, rugW - 0.25, 0.009, 3.13, oat);
     for (let i = 0; i < 8; i++) piece(center, 0.033, -1.34 + 0.38 * i, rugW - 0.32, 0.006, 0.054, hue);
+    if(plan.villa) buildLift(piece,Y,(a.penthouse?3:1)+k);
+    if(plan.villa) mansionDecor(piece,X,Y,up,a.penthouse);
+    if(a.penthouse) continue;
     if (!up) {
       const z = Y - 1.52;
       piece(center, 0.39, z, 3.02, 0.58, 1.03, hue, true);
@@ -243,5 +251,123 @@ function furnishPlan(door, box, hue) {
       atan2(homeRise, hi - lo);
     for (let y = -Y + 0.04; y < hi; y += 0.23) box(rail, homeRise + 0.5, y, 0.041, 1, 0.041, metal);
     box(rail, homeRise + 1, (hi - Y) / 2, 0.096, 0.085, hi + Y, timber);
+  }
+}
+
+const liftNames=['Suuri sali','Striimaamo','Elokuvasali','Sviitti'];
+function liftNear(){
+  return room?.plan?.villa && !onStairs() && hypot(player.x-2.28,player.y+layoutNow().Y-.36)<1.86;
+}
+function buildLift(piece,Y,floor){
+  const x=2.28,y=-Y;
+  piece(x,1.34,y+.17,2.38,2.68,.34,0x152332,true);
+  for(const s of [-1,1]){
+    piece(x+s*1.11,1.31,y+.36,.10,2.62,.08,0xc79954);
+    piece(x+s*.46,1.11,y+.36,.89,2.21,.055,0x758594);
+    for(let i=0;i<5;i++)piece(x+s*(.1+.165*i),1.11,y+.395,.016,2.17,.01,0x99acb6);
+    piece(x+s*.96,1.12,y+.404,.035,2.22,.018,0xffdb91,false,true);
+  }
+  piece(x,2.64,y+.38,2.38,.08,.08,0xdab16d);
+  piece(x+1.28,1.19,y+.18,.22,.52,.11,0x172334);
+  for(const h of [1.09,1.29])piece(x+1.28,h,y+.25,.10,.10,.05,0x6effcc,false,true).rotation.z=PI/4;
+  const c=canvas(768,128);
+  c.fillStyle='#102130';c.fillRect(0,0,768,128);
+  c.textAlign='center';c.font='bold 86px Segoe UI';c.fillStyle='#a1ffda';
+  c.fillText('↕  HISSI    '+floor+' / 4    F3',384,94);
+  const sign=piece(x,2.43,y+.405,1.94,.33,.02,0xffffff,false,true);
+  sign.material.map=texture(c);
+}
+function mansionLift() {
+  if (!room?.plan?.villa || player.jumpY || onStairs() || finder.open || paused) return;
+  const a=layoutNow(), current=(a.penthouse?3:1)+Number(a.upper);
+  const panel=$('lift-panel');
+  openMenu(false);
+  $('guide').hidden=true;
+  panel.hidden=false;
+  panel.replaceChildren();
+  ui(panel,'h1','Hissi · '+current+'. kerros');
+  for(const f of [4,3,2,1]){
+    const b=btn(panel,f+'  ·  '+liftNames[f-1]+(f===current?'  ·  Olet tässä':''),()=>{
+      if(!paused||panel.hidden||f===current)return;
+      const door=room;
+      resume();
+      roomScene.remove(player.group);
+      disposeGroup(roomScene);
+      interior(door,{storey:f,x:2.28,y:-a.Y+1.32,heading:PI});
+      toast(f+'. kerros · '+liftNames[f-1]);
+    },f===current);
+    b.id='lift-'+f;
+  }
+  btn(panel,'Peru',resume);
+}
+function mansionDecor(piece,X,Y,up,high) {
+  const brass=0xd9ac63, ink=0x202c38, cream=0xf6e8ce, oak=0x784633;
+  for(const s of [-1,1]){
+    piece(0,2.77,s*(Y-.24),X*2-.25,.07,.095,brass,false,true);
+    piece(s*(X-.24),2.77,0,.095,.07,2*Y-.4,brass,false,true);
+  }
+  for(let i=0;i<9;i++){
+    const a=TAU*i/9,h=.29+.18*(i%3);
+    piece(.9+.69*cos(a),2.84-h/2,.7*sin(a),.024,h,.024,brass);
+    piece(.9+.69*cos(a),2.84-h,.7*sin(a),.135,.19,.135,0xffdb94,false,true);
+  }
+  if(!high && !up){
+    // Marble dining table and six upholstered chairs.
+    piece(-2.25,.78,.85,1.22,.11,2.65,cream,true);
+    piece(-2.25,.4,.85,.67,.8,1.82,brass);
+    for(const s of [-1,1]) for(const y of [-.04,.85,1.74]){
+      piece(-2.25+s*.87,.26,y,.46,.52,.52,ink,true);
+      piece(-2.25+s*1.07,.72,y,.085,.67,.52,oak);
+      piece(-2.25+s*.35,.855,y,.35,.035,.35,0xcac1ab);
+    }
+    piece(1,1.1,Y-.19,3.8,2.2,.27,ink,true);
+    piece(1,1.6,Y-.35,3.42,.78,.08,0x26373c);
+    for(let i=0;i<19;i++){
+      const h=.14+.26*abs(sin(i*3.7));
+      piece(-.45+.16*i,1.22+h/2,Y-.4,.13,h,.06,i%2?0xff822c:0xffcb65,false,true);
+    }
+  }
+  if(high&&!up){
+    // Large framed cinema screen with a backlit night skyline.
+    piece(.9,1.62,Y-.26,5.75,2.56,.19,ink,true);
+    piece(.9,1.62,Y-.37,5.49,2.31,.04,0x445583,false,true);
+    piece(2.33,2.21,Y-.41,.56,.56,.03,0xffce88,false,true);
+    for(let i=0;i<23;i++){
+      const h=.4+abs(sin(i*2.7))*.83;
+      piece(-1.72+i*.236,.48+h/2,Y-.45,.24,h,.08,ink);
+      for(let j=0;j<3;j++)piece(-1.72+i*.236,.62+j*.11,Y-.5,.094,.035,.02,brass,false,true);
+    }
+    for(const x of [-2.32,4.12])piece(x,1,Y-.35,.4,2,.42,ink,true);
+    for(const y of [-1.25,.5])for(const x of [-.64,.9,2.44]){
+      piece(x,.32,y,1.24,.57,1.09,0x742f44,true);
+      piece(x,.8,y-.46,1.24,.88,.18,0x963c51);
+      for(const s of [-1,1]) piece(x+s*.59,.54,y,.15,.45,.98,ink);
+    }
+    for(let i=0;i<5;i++){
+      piece(X-.34,.15+i*.48,0,.64,.065,5.4,oak,true);
+      for(let j=0;j<24;j++)piece(X-.36,.36+i*.48,-2.5+j*.21,.41,.29+.08*sin(j),.17,[ink,brass,cream,0x45675a][(i+j)%4]);
+    }
+  }
+  if(high&&up){
+    // Master suite and private spa.
+    piece(2.45,.32,1.85,3.18,.54,3.4,oak,true);
+    piece(2.45,.7,1.85,3.14,.36,3.32,cream);
+    piece(2.45,.93,1.36,3.2,.17,2.37,0x275360);
+    piece(2.45,1.05,3.55,3.4,1.88,.18,ink);
+    for(const s of [-1,1]){
+      piece(2.45+s*.73,1,2.93,1.33,.27,.68,cream);
+      piece(2.45+s*2,.4,3.1,.64,.8,.7,oak,true);
+      piece(2.45+s*2,1.19,3.1,.075,.76,.075,brass);
+      piece(2.45+s*2,1.58,3.1,.47,.41,.47,0xffdfa8,false,true);
+    }
+    piece(-1.81,.36,-1.3,3.04,.72,2.9,cream,true);
+    for(const s of [-1,1]){
+      piece(-1.81+s*1.43,.78,-1.3,.19,.15,2.94,brass);
+      piece(-1.81,.78,-1.3+s*1.36,2.71,.15,.19,brass);
+      piece(-1.81+s*.99,.69,.34,.64,1.38,.33,oak,true);
+      piece(-1.81+s*.99,1.49,.34,.24,.25,.24,0xffe6be,false,true);
+    }
+    piece(-1.81,.735,-1.3,2.7,.04,2.56,0x45b6c3,false,true);
+    for(let i=0;i<17;i++)piece(-1.81+1.1*cos(i*4),.768,-1.3+1.1*sin(i*3),.12,.025,.085,0xbbf2f1,false,true);
   }
 }

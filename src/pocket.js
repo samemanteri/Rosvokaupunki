@@ -188,7 +188,7 @@ function busApp(root) {
     'Kaupunkilippu · 3 €',
     locked
       ? 'Nouse kyytiin ulkona jalan, kun työ, etsintä ja riita ovat päättyneet.'
-      : 'Pelin pikamatka valitulle pysäkille. Saldo ' + player.money + ' € · Matkoja ' + book.pocket.trips,
+      : 'Pelin pikamatka valitulle pysäkille. Saldo ' + player.money.toLocaleString('fi-FI') + ' € · Matkoja ' + book.pocket.trips,
   );
   const list = level.userData.stops
     .map((d, i) => {
@@ -345,7 +345,7 @@ function compareApp(root) {
     mode = 'price';
   const c = pocketStat(
     root,
-    '60 talomallia',
+    '66 talomallia',
     'Vertaile rakennuskustannuksia. Tontin hinta lisätään erikseen.',
   );
   const filters = ui(c, 'div'),
@@ -353,7 +353,7 @@ function compareApp(root) {
   function draw() {
     filters.replaceChildren();
     list.replaceChildren();
-    for (const [i, t] of ['Kaikki', '1 krs', '2 krs'].entries())
+    for (const [i, t] of ['Kaikki', '1 krs', '2 krs', 'Kartano'].entries())
       appButton(
         filters,
         t,
@@ -373,12 +373,12 @@ function compareApp(root) {
       'compare-sort',
     );
     for (const h of housePlans
-      .filter((h) => !levelFilter || h.floors === levelFilter)
+      .filter((h) => !levelFilter || h.storeys === (levelFilter===3 ? 4 : levelFilter))
       .sort((a, b) => (mode === 'price' ? a.price - b.price : b.area - a.area))) {
       const r = phoneCard(
         list,
         h.name + ' · ' + h.price + ' €',
-        h.floors + ' krs · ' + h.area + ' m² · ' + h.desc,
+        h.storeys + ' krs · ' + h.area + ' m² · ' + h.desc,
       );
       r.classList.add('pk-plan');
       appButton(r, 'Säästötavoitteeksi', () => {

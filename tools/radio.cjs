@@ -23,7 +23,7 @@ fs.mkdirSync(out, { recursive: true });
     await until(() => ready && clock > 0.01);
     await key('u');
     await app('music');
-    assert.equal(await page.locator('.radio-item').count(), 50);
+    assert.equal(await page.locator('.radio-item').count(), 26);
     const choose = (id, s) => page.locator('#radio-' + id).selectOption(String(s));
     await click('radio-play');
     await until(() => radio.audio.currentTime > 0.13 && !radio.audio.paused);
@@ -65,12 +65,14 @@ fs.mkdirSync(out, { recursive: true });
     await choose('filter', 'all');
     await choose('station', 1);
     assert.equal(await page.locator('.radio-item').count(), 5);
+    if(await ev(()=>radio.audio.paused)) await click('radio-play');
+    await until(()=>!radio.audio.paused);
     await page.locator('[data-track="4"]').click();
     assert.ok(
       await ev(
         () =>
-          radio.track === 4 &&
-          radio.audio.paused &&
+          radio.preview === 4 &&
+          !radio.audio.paused &&
           $('radio-link').href.endsWith(radioSongs[3].id) &&
           $('radio-note').textContent.includes('Sunossa'),
       ),

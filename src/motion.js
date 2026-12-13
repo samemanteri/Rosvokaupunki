@@ -77,7 +77,9 @@ function enterExitCar() {
   saveGame();
 }
 function wanted(levels = 1) {
+  const oldStars = player.wanted;
   player.wanted = min(5, player.wanted + levels);
+  if (player.wanted > oldStars) pendingPoster = true;
   lastSeen = clock;
   syncCops();
 }
@@ -267,7 +269,7 @@ function drive(c, dt) {
   if (limiter && v > limitKmh / 3.6) v = max(limitKmh / 3.6, v - 13 * dt);
   c.steer = mix(c.steer, (steer * (bike ? 0.46 : 0.57)) / (1 + (bike ? 0.125 : 0.075) * abs(v)), damp(8, dt));
   const rate = traction(c, v, (v * Math.tan(c.steer)) / (bike ? 1.48 : 2.69), steer, brake, opposing, dt);
-  v *= Math.exp(-abs(c.slip) * 0.56 * dt);
+  v *= Math.exp(-abs(c.slip) * (v > 0 && c.drift && driftTuned(c) ? 0.30 : 0.56) * dt);
   let a = c.heading + rate * dt;
   c.roll = mix(
     c.roll,
@@ -393,6 +395,7 @@ function spawnPed(x, y, cop = false, guest = false) {
   if (!cop) {
     p.kind = 'ped';
     p.id = 'ped-' + peds.length;
+    p.mind = newPedMind(p,peds.length);
     p.cash = 35 + ((peds.length * 31 + 17) % 78);
     p.flee = 0;
   }
@@ -416,11 +419,8 @@ function walkPed(p, dt) {
   }
   if (p.flee > 0) p.flee = max(0, p.flee - dt);
   else if (cop) p.heading = turn(p.heading, atan2(player.x - p.x, player.y - p.y), damp(7, dt));
-  else if ((p.wait -= dt) < 0) {
-    p.heading += range(-1.1, 1.1);
-    p.wait = range(3, 8);
-  }
-  let speed = cop ? 4.25 : p.flee > 0 ? 4.6 : 1.37;
+  else if (pedDecision(p,dt)) return;
+  let speed = cop ? 4.25 : p.flee > 0 ? 4.6 : p.mind.pace;
   const x = p.x + sin(p.heading) * speed * dt,
     y = p.y + cos(p.heading) * speed * dt;
   if (
@@ -482,8 +482,10 @@ function updateCamera(dt) {
       player.jumpY * 0.62,
     -player.y,
   );
+  const mode = viewMode();
+  const viewYaw = mode === 1 ? player.heading + PI + (player.inCar ? cam.orbit : 0) : cam.yaw;
   const pitch = room ? max(room.civic ? 0.31 : 0.41, cam.pitch) : cam.pitch,
-    v = V(-sin(cam.yaw) * cos(pitch), sin(pitch), cos(cam.yaw) * cos(pitch));
+    v = V(-sin(viewYaw) * cos(pitch), sin(pitch), cos(viewYaw) * cos(pitch));
   let reach = d;
   for (let i = 0.18; i <= d; i += 0.14) {
     let x = look.x + v.x * i,
@@ -503,6 +505,32 @@ function updateCamera(dt) {
   if (room) camera.position.y = min(room.plan ? room.plan.floors * homeRise - 0.19 : 3.21, camera.position.y);
   camera.lookAt(look);
   player.group.visible = !player.inCar && cam.reach > 1.47;
+  const ride = player.inCar;
+  const bikeEyes = mode === 2 && ride?.kind === 'bike';
+  const carEyes = mode === 2 && ride?.kind === 'car';
+  const fov = bikeEyes ? 85 : carEyes ? 72 : 60;
+  if (camera.fov !== fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+  if (ride?.kind === 'bike') ride.helmet.visible = !bikeEyes;
+  if (bikeEyes) {
+    // Follow the seated rig, with reduced roll so the horizon stays readable.
+    ride.helmet.getWorldPosition(camera.position);
+    const tilt = finder.open ? finder.pitch - 0.025 : cam.eyePitch || 0;
+    camera.rotation.set(ride.body.rotation.x - 0.235 - clamp(tilt,-1,0.82),
+      -ride.heading - cam.orbit, ride.body.rotation.z * 0.38, 'YXZ');
+  } else if (carEyes) {
+    camera.position.set(-0.355,1.22,-0.12);
+    ride.body.localToWorld(camera.position);
+    const tilt = finder.open ? finder.pitch - 0.025 : cam.eyePitch || 0;
+    camera.rotation.set(ride.body.rotation.x - 0.13 - clamp(tilt,-.45,.38),
+      -ride.heading - cam.orbit,ride.body.rotation.z*.4,'YXZ');
+  } else if (mode === 2) {
+    player.group.visible = false;
+    camera.position.set(player.x, floorY(player.x,player.y) + player.jumpY + 1.62, -player.y);
+    camera.rotation.set(-(finder.open ? finder.pitch : cam.eyePitch || 0), -cam.yaw, 0, 'YXZ');
+  }
   sky.position.copy(camera.position);
   sun.target.position.copy(look);
   sun.position.copy(look).add(V(-54, 54, 33));

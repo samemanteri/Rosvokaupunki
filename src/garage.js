@@ -5,10 +5,10 @@ const modelsForSale = {
 };
 const housePrice = 650;
 const crowbarPrice = 75;
-let property = { homes: [], plots: [], vehicles: {}, wear: {}, crowbar: false };
+let property = { homes: [], plots: [], driftKit: {}, vehicles: {}, wear: {}, crowbar: false };
 const validPaint = (p) => Number.isInteger(p) && p >= 0 && p <= 0xffffff;
 function restoreProperty(saved) {
-  property = { homes: [], vehicles: {}, wear: {}, crowbar: saved?.crowbar === true };
+  property = { homes: [], driftKit: {}, vehicles: {}, wear: {}, crowbar: saved?.crowbar === true };
   if (Array.isArray(saved?.homes))
     property.homes = saved.homes.filter(
       (h) =>
@@ -19,14 +19,17 @@ function restoreProperty(saved) {
         typeof h.city === 'string' &&
         typeof h.street === 'string',
     );
-  restorePlots(saved?.plots);
+
   for (const kind of Object.keys(modelsForSale)) {
     const paint = saved?.vehicles?.[kind];
     if (validPaint(paint)) {
       property.vehicles[kind] = paint;
+      property.driftKit[kind] = saved?.driftKit?.[kind] === true;
       property.wear[kind] = newRideCondition();
     }
   }
+  restorePlots(saved?.plots);
+  for (const d of property.plots) if (!Object.hasOwn(property.vehicles,d.parked)) d.parked=null;
 }
 function ownsHome(b) {
   return !!b && property.homes.some((h) => h.lat === world.lat && h.lon === world.lon && h.id === b.id);
@@ -83,6 +86,7 @@ function buyHouse() {
 function ownedRide(kind, x, y, a, ctrl) {
   const paint = property.vehicles[kind];
   const c = kind === 'bike' ? motorcycle(x, y, a, ctrl, paint) : vehicle(x, y, a, ctrl, paint);
+  for (const d of property.plots) if (d.parked===kind) d.parked=null;
   c.owned = true;
   c.kind = kind;
   return c;
@@ -182,7 +186,7 @@ function showOffers(message = '') {
     areas.length ? world.name + ' · ' + areas.filter((p) => lotDeed(p)).length + '/3' : 'Kaupunkikohteet',
   );
   if (areas.length) {
-    el(plots, 'p', 'Osta tontti alkaen 120 € ja valitse koti 60 talomallista.');
+    el(plots, 'p', 'Osta tontti alkaen 120 € ja valitse 66 talomallista. Luksus · kuusi nelikerroksista jättikartanoa, joissa on autotalli ja valmis striimaamo.');
     button(plots, 'Selaa tontteja ja taloja', plotShop, 'buy').id = 'lot-shop';
   } else el(plots, 'p', 'Tontteja voi ostaa kahdeksassa valmiissa kaupungissa.');
   const gear = article('Sorkkarauta', property.crowbar ? '✓ Omistuksessa' : crowbarPrice + ' €');
@@ -278,11 +282,34 @@ function showOffers(message = '') {
       ).id = 'buy-' + kind;
     } else {
       el(card, 'p', 'Kestää kolarit · Ei korjauskuluja');
+      const bay = property.plots.find(d=>d.parked===kind);
+      if (bay) el(card,'p','Tallissa · '+property.homes.find(h=>nickKey(h)===nickKey(bay))?.street);
+      driftSwitch(card, kind);
+      el(card, 'p', 'Shift + A/D vauhdissa · Pidempi luisto, vähemmän vauhtihäviötä. Vapauta Shift oikaistaksesi.');
       const noRide = room || player.inCar;
       button(card, noRide ? 'Kutsu ulkona jalan' : 'Kutsu viereen', () => summon(kind), 'buy', !!noRide).id =
         'summon-' + kind;
     }
   }
+}
+function driftSwitch(parent, kind) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'buy';
+  b.dataset.drift = kind;
+  function refresh() {
+    const on = !!property.driftKit[kind];
+    b.textContent = 'Drift-viritys · ' + (on ? 'Päällä ✓' : 'Pois');
+    b.setAttribute('aria-pressed', String(on));
+  }
+  b.onclick = () => {
+    if (!Object.hasOwn(property.vehicles, kind)) return;
+    property.driftKit[kind] = !property.driftKit[kind];
+    refresh();
+    if (!saveGame()) toast('Viritys vaihtui, mutta tallennus estyi.');
+  };
+  refresh();
+  parent.appendChild(b);
 }
 function openShop() {
   if (inCustody()) return lockedNotice();

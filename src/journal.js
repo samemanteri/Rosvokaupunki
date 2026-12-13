@@ -504,6 +504,7 @@ function stuffPage(root) {
   const avatar = row(root);
   ui(avatar, 'strong', book.look.name || 'Oma hahmo');
   btn(avatar, 'Muokkaa hahmoa', openFitting, false, 'positive').id = 'edit-look';
+  btn(avatar, 'Poseeraukset · 2', poseMenu).id = 'pose-menu';
   const home = homeNow();
   if (home) {
     const key = nickKey(home),
@@ -629,6 +630,7 @@ function stuffPage(root) {
         installed || player.money < price,
       ).id = id;
     }
+    driftSwitch(r, kind);
     const parked = cars.find((c) => c.kind === kind && c.owned && c !== player.inCar);
     if (parked)
       btn(r, 'Talliin', () => {
@@ -701,6 +703,25 @@ function settingsPage(root) {
   toggle(controller, 'Käänteinen pystyakseli', 'invert');
   slider(controller, 'Ääni', 'volume', 0, 1, 0.05, '%');
   ui(controller, 'p', '0 % mykistää pelin kokonaan.');
+  const memoryPanel=panel(root,'Hahmojen muisti','Viimeiset viestit ja muistot säilyvät tässä selaimessa. Paikallinen Qwen käyttää niitä vain tällä koneella. Käynnistä NPC.cmd ennen pelaamista.');
+  btn(memoryPanel,npcEnabled?'Poista Qwen käytöstä':'Ota Qwen käyttöön',()=>{
+    npcEnabled=!npcEnabled;
+    store(npcPrefix+'enabled',npcEnabled);
+    showPage('prefs');
+  });
+  btn(memoryPanel,'Tyhjennä hahmojen muistit',()=>{
+    if(!confirm('Poistetaanko kaikki hahmojen keskustelumuistot ja Mun Tuben chatit tästä selaimesta?'))return;
+    npcSessions.clear();
+    closeTubeChat();
+    tubeTalk.threads.clear();
+    for(const p of peds)if(p.mind)p.mind.state={spoken:0,turns:{}};
+    channelChat.people={};
+    channelChat.lastTalk=null;
+    try{
+      for(const k of Object.keys(localStorage))if(k.startsWith(npcPrefix)&&k!==npcPrefix+'enabled')localStorage.removeItem(k);
+      $('notice').textContent='Hahmojen muistit tyhjennetty.';
+    }catch{$('notice').textContent='Selaimen tallennustilaa ei voitu tyhjentää.';}
+  }).id='erase-npc';
 }
 function downloadFile(blob, name) {
   const link = document.createElement('a');

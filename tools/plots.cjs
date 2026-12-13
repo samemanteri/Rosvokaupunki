@@ -338,14 +338,14 @@ fs.mkdirSync(out, { recursive: true });
       disposeCatalogue();
       return cards;
     });
-    assert.equal(new Set(gallery.map((item) => item.code)).size, 60);
-    assert.equal(new Set(gallery.map((item) => item.img)).size, 60);
+    assert.equal(new Set(gallery.map((item) => item.code)).size, 66);
+    assert.equal(new Set(gallery.map((item) => item.img)).size, 66);
     result.distinctGeometry = gallery.length;
     writeCatalogue(gallery);
     console.log('Checked all model geometries and previews');
     result.interiors = await ev(require('./floorplan.cjs'));
-    assert.equal(result.interiors.plans, 60);
-    assert.equal(result.interiors.bothWays, 30);
+    assert.equal(result.interiors.plans, 66);
+    assert.equal(result.interiors.bothWays, 36);
     result.sites = [];
     for (let i = 0; i < 8; i++) {
       const check = await ev((i) => {
@@ -393,11 +393,11 @@ function writeCatalogue(plans) {
   const title = 'Rosvokaupunki · Talokirja';
   const markup = plans
     .map(
-      (p) => `<article data-style="${p.style}" data-floor="${p.floors}" data-price="${p.price}">
+      (p) => `<article data-style="${p.style}" data-floor="${p.storeys}" data-price="${p.price}">
   <figure><img alt="${p.name}" width="528" height="360" src="${p.img}"><small>${String(p.id + 1).padStart(2, '0')}</small></figure>
   <div><h2>${p.name} <strong>${p.price} €</strong></h2>
   <p>${p.desc} · ${p.feature}</p>
-  <footer>${p.area} m² &nbsp; / &nbsp; ${p.floors} ${p.floors === 1 ? 'kerros' : 'kerrosta'}</footer></div></article>`,
+  <footer>${p.area} m² &nbsp; / &nbsp; ${p.storeys} ${p.storeys === 1 ? 'kerros' : 'kerrosta'}</footer></div></article>`,
     )
     .join('');
   const series = plans
@@ -408,10 +408,10 @@ function writeCatalogue(plans) {
     path.join(out, 'houses.html'),
     `<!doctype html><html lang="fi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
   <style>*{box-sizing:border-box}body{margin:auto;max-width:1512px;padding:4vw;background:#10232c;color:#f5f3ee;font:16px/1.48 'Segoe UI',sans-serif}header{padding-bottom:10px}header b{color:#92f2c8;letter-spacing:3px;font-size:13px}h1{font-size:clamp(34px,5vw,68px);letter-spacing:-.05em;line-height:1.04;margin:14px 0}p{color:#c4d5dc;margin:9px 0 16px}nav{background:#10232cf2;position:sticky;top:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:11px 0 14px;z-index:2}select{font:inherit;color:inherit;background:#203d49;border:1px solid #536a74;border-radius:8px;padding:8px 10px}output{margin-left:auto;color:#a6eccc}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:22px}article{overflow:hidden;background:#1a3441;border-radius:16px;box-shadow:0 6px 24px #0001}figure{position:relative;margin:0}img{width:100%;height:auto;display:block}small{position:absolute;top:12px;left:15px;font-weight:700;color:#1b3e50}div{padding:16px 21px}h2{display:flex;gap:5px;flex-wrap:wrap;align-items:baseline;font-size:20px;margin:0}strong{margin-left:auto;color:#ffdc91;font-size:17px}footer{font-weight:600;color:#94e4c4}article p{font-size:15px;min-height:44px}@media(max-width:700px){body{padding:18px}nav{font-size:14px}select{padding:7px 4px}}</style>
-  <header><b>ROSVOKAUPUNKI &nbsp; / &nbsp; TALOKIRJA</b><h1>60 kotia kaupungissa</h1>
+  <header><b>ROSVOKAUPUNKI &nbsp; / &nbsp; TALOKIRJA</b><h1>66 kotia kaupungissa</h1>
   <p>Avaa pelissä <b>U → Tontit</b>. Tontit maksavat 120, 180 tai 240 €. Kuvaston hinnat ovat talojen rakennushintoja pelissä. Pinta-ala kuvaa ulkomittoja kaikilta kerroksilta. Talojen sisämitat seuraavat runkoa. Kaksikerroksisissa taloissa portaat vievät makuuhuoneeseen.</p></header>
   <nav><select aria-label="Talosarja" id="series"><option value="">Kaikki sarjat</option>${series}</select>
-  <select aria-label="Kerrokset" id="floors"><option value="">Kaikki kerrokset</option><option value="1">Yksi kerros</option><option value="2">Kaksi kerrosta</option></select>
+  <select aria-label="Kerrokset" id="floors"><option value="">Kaikki kerrokset</option><option value="1">Yksi kerros</option><option value="2">Kaksi kerrosta</option><option value="4">Kartano</option></select>
   <select aria-label="Järjestä" id="sort"><option value="0">Mallijärjestys</option><option value="1">Halvin ensin</option><option value="-1">Kallein ensin</option></select><output>60 / 60</output></nav>
   <main>${markup}</main>
   <script>const cards=[...document.querySelectorAll('article')],value=id=>document.getElementById(id).value;

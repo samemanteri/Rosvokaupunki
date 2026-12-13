@@ -32,13 +32,21 @@ function sayLine(line = '') {
     ['Mitä täällä tapahtuu?', 'Täällä on paljon tutkittavaa. Merkitse lempipaikkasi karttaan!'],
   ];
   const [greeting, reply] = answers[phraseNo++ % answers.length];
-  const response = line
+  let response = line
     ? /pel|piste|ennäty/i.test(line)
       ? 'Kokeile Valoruudukkoa. Siinä riittää haastetta!'
       : /moi|hei|terve/i.test(line)
         ? 'No terve! Hauska tavata.'
         : 'Kuulostaa kiinnostavalta!'
     : reply;
+  if(friend?.mind) {
+    const m=friend.mind;
+    const key=npcStreetKey(m);
+    recallNPC(key,m.state);
+    if(npcForgetRequest(line))forgetNPC(key);
+    const replies=dialogue(m.state,line||greeting,m.index,m);
+    response=m.name+' · '+(replies?.[0]?.[1]||response);
+  }
   const delay = line ? clamp(line.length * 0.05, 1.9, 5.5) : 1.88;
   conversation = {
     place: roomScene || level,
@@ -46,9 +54,20 @@ function sayLine(line = '') {
     own: line || (friend ? greeting : 'Onpa täällä paljon nähtävää!'),
     answer: response,
     switchAt: clock + delay,
-    end: clock + delay + (friend ? 3.7 : line ? 1.4 : 1.1),
+    end: clock + delay + (friend ? clamp(response.length*.052,3.7,8) : line ? 1.4 : 1.1),
   };
   if (friend) friend.chatUntil = conversation.end;
+  if(line && friend?.mind && !npcForgetRequest(line)){
+    const m=friend.mind, current=conversation;
+    current.answer=m.name+' miettii…';
+    current.end=friend.chatUntil=clock+48;
+    npcRecord(npcStreetKey(m),m.state,line,m.index,response.slice(m.name.length+3),text=>{
+      if(conversation!==current)return;
+      current.answer=m.name+' · '+text;
+      current.end=friend.chatUntil=max(clock,current.switchAt)+clamp(text.length*.056,4,12);
+      nextRemark=current.end+12;
+    },m);
+  }
   nextRemark = conversation.end + 12;
 }
 function openSpeech() {
@@ -56,6 +75,8 @@ function openSpeech() {
   openMenu(false);
   $('guide').hidden = true;
   $('speech-form').hidden = false;
+  const nearbyFriend=listenerNear();
+  $('speech-input').placeholder=nearbyFriend?.mind ? nearbyFriend.mind.name+' · Kysy vaikka ”Mitä harrastat?”' : 'Kävele lähelle ohikulkijaa saadaksesi vastauksen';
   $('speech-input').value = '';
   $('speech-input').focus();
 }
@@ -93,7 +114,7 @@ function speechFrame() {
         place: level,
         friend: p,
         own: '',
-        answer: snippets[floor(clock / 7) % snippets.length],
+        answer: p.mind ? p.mind.name+' · '+interests[p.mind.index][3] : snippets[floor(clock / 7) % snippets.length],
         switchAt: clock,
         end: clock + 3.1,
       };

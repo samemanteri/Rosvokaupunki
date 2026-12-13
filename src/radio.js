@@ -5,7 +5,8 @@ const radio = {
   track: clamp(Number.isInteger(radioSaved.track) ? radioSaved.track : 1, 1, radioSongs.length),
   volume: Number.isFinite(radioSaved.volume) ? clamp(radioSaved.volume, 0, 1) : 0.26,
   station: 0,
-  filter: 'all',
+  filter: 'local',
+  preview: 0,
   shuffle: radioSaved.shuffle === true,
   likes: new Set(
     radioSongs
@@ -63,22 +64,28 @@ async function playTune(number) {
   const song = radioSongs[number - 1],
     audio = radio.audio;
   if (!song) return;
+  radio.preview = 0;
+  if (!localSong(song)) {
+    radio.preview = number;
+    radio.note = song.name + ' · Kuuntele Sunossa tai tuo äänitiedosto tähän.';
+    radioChanges();
+    return;
+  }
   if (number !== radio.loaded) {
     releaseTune();
     radio.track = number;
     saveRadio();
-    if (!localSong(song)) {
-      radio.note = 'Kuuntele Sunossa tai tuo äänitiedosto tähän.';
-      radioChanges();
-      return;
-    }
     if (radio.imported.has(number))
       audio.src = radio.objectUrl = URL.createObjectURL(radio.imported.get(number));
-    else audio.src = 'music/track-' + String(number).padStart(2, '0') + '.mp3';
+    else {
+      const packed = $('mp3-' + number);
+      audio.src = packed ? 'data:audio/mpeg;base64,' + packed.textContent.trim()
+        : 'music/track-' + String(number).padStart(2, '0') + '.mp3';
+    }
     radio.loaded = number;
   }
   const current = ++radio.generation;
-  radio.note = '';
+  radio.note = !radio.volume ? 'Äänenvoimakkuus on nollassa. Nosta Ääni-liukusäädintä.' : '';
   radio.resume = false;
   try {
     await audio.play();
@@ -100,7 +107,7 @@ function pauseTune() {
 }
 function toggleTune() {
   if (!radio.audio.paused) pauseTune();
-  else if (localSong(radioSong())) playTune(radio.track);
+  else if (localSong(radioSong()) && radioList().includes(radioSong())) playTune(radio.track);
   else skipTune(1);
 }
 function skipTune(dir) {
@@ -207,6 +214,12 @@ async function importTune(song, file) {
     URL.revokeObjectURL(url);
   }
   if (radio.loaded === song.n) releaseTune();
+  if (radio.preview === song.n) {
+    releaseTune();
+    radio.track = song.n;
+    radio.preview = 0;
+    saveRadio();
+  }
   radio.imported.set(song.n, file);
   radio.note = 'Tuotu · ' + song.name;
   try {
@@ -271,6 +284,10 @@ function radioPanel(body) {
   const line = ui(card, 'label', 'Ääni', 'radio-volume');
   const vol = slider(line, 'radio-volume', 'Musiikin voimakkuus', (v) => {
     radio.volume = radio.audio.volume = v / 100;
+    if (!v || radio.note.startsWith('Äänenvoimakkuus')) {
+      radio.note = v ? '' : 'Äänenvoimakkuus on nollassa. Nosta Ääni-liukusäädintä.';
+      $('radio-note').textContent = radio.note;
+    }
     saveRadio();
   });
   vol.max = 100;
@@ -287,7 +304,7 @@ function radioPanel(body) {
   file.hidden = true;
   file.id = 'radio-file';
   btn(more, 'Tuo tiedosto', () => {
-    const target = radioSong();
+    const target = radioSongs[radio.preview - 1] || radioSong();
     file.value = '';
     file.onchange = () => importTune(target, file.files?.[0]);
     file.click();
@@ -303,6 +320,7 @@ function radioPanel(body) {
     s.onchange = () => {
       radio[name] = name === 'station' ? Number(s.value) : s.value;
       radio.note = '';
+      radio.preview = 0;
       renderRadio();
       $('radio-queue').scrollTop = 0;
     };
@@ -312,8 +330,8 @@ function radioPanel(body) {
     ...radioStations.map(([name, desc], i) => [i + 1, name + ' · ' + desc]),
   ]);
   select('Rajaus', 'filter', [
-    ['all', 'Kaikki'],
-    ['local', 'Pelissä'],
+    ['all', 'Kaikki ja Suno-linkit'],
+    ['local', 'Soitettavat'],
     ['voice', 'Laulu'],
     ['inst', 'Soitinmusiikki'],
     ['liked', 'Suosikit'],
@@ -339,7 +357,7 @@ function renderRadio() {
   $('radio-title').textContent = s.name;
   $('radio-genre').textContent = station[0] + ' · ' + s.genre;
   $('radio-note').textContent = radio.note;
-  $('radio-link').href = 'https://suno.com/song/' + s.id;
+  $('radio-link').href = 'https://suno.com/song/' + (radioSongs[radio.preview - 1] || s).id;
   $('radio-play').textContent = active ? 'Ⅱ' : '▶';
   $('radio-play').title = active ? 'Tauko' : localSong(s) ? 'Toista' : 'Toista seuraava paikallinen kappale';
   $('radio-play').setAttribute('aria-label', $('radio-play').title);

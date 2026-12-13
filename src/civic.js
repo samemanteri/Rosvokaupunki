@@ -78,7 +78,7 @@ function visitSite(d) {
 function arrest() {
   const stars = player.wanted;
   if (!stars) return;
-  const fine = floor(player.money * 0.3);
+  const fine = testMode ? 0 : floor(player.money * 0.3);
   player.money -= fine;
   book.fines += fine;
   note('Sakko −' + fine + ' €');
@@ -192,7 +192,7 @@ function civicHint() {
   if (site === 'station')
     text = player.wanted
       ? '<kbd>T</kbd> Antaudu · Sakko ' +
-        floor(player.money * 0.3) +
+        (testMode ? 0 : floor(player.money * 0.3)) +
         ' €' +
         (player.wanted >= 4 ? ' ja vankila' : '')
       : 'Poliisiasema · Ei etsintäkuulutusta';

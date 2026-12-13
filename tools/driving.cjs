@@ -192,6 +192,27 @@ fs.mkdirSync(out, { recursive: true });
       await until(() => !player.inCar);
       await page.keyboard.press('k');
       assert.equal(await page.locator('#repair-' + kind).count(), 0);
+      const kit = page.locator('#shop [data-drift="' + kind + '"]');
+      assert.equal(await kit.getAttribute('aria-pressed'), 'false');
+      await kit.click();
+      await shot(kind + '-kit');
+      await page.reload();
+      await until(() => ready && clock > 0.01);
+      await page.keyboard.press('k');
+      assert.equal(await kit.getAttribute('aria-pressed'), 'true');
+      s.kit = await ev(kind => {
+        const sample = owned => {
+          const c = {kind, owned};
+          for (let i=0;i<80;i++) traction(c, 12, 0.8, 1, true, false, 1/90);
+          const angle = abs(c.slip);
+          for (let i=0;i<45;i++) traction(c, 12, 0, 0, false, false, 1/90);
+          return [angle, abs(c.slip)];
+        };
+        return { tuned: sample(true), stock: sample(false) };
+      }, kind);
+      assert.ok(s.kit.tuned[0] > s.kit.stock[0] && s.kit.tuned[1] < 0.02);
+      await kit.click();
+      assert.equal(await kit.getAttribute('aria-pressed'), 'false');
       await page.locator('#summon-' + kind).click();
       await page.keyboard.press('e');
       await until(() => !!player.inCar);

@@ -137,6 +137,7 @@ const houseSeries = [
     0x23434a,
   ],
 ];
+houseSeries.push(['Luksus','Kalkkikiveä, tammea ja oma autotalli',[[-1,.32],[1,.32]],0xeee7d7,0x202c36,0xc79556,0x564239]);
 const houseForms = [
   ['Puro', 8.4, 7.4, 1, 'Kuisti', 0],
   ['Niitty', 10.4, 8.2, 1, 'Kukkalaatikot ja ikkunaluukut', 105],
@@ -148,28 +149,30 @@ const houseForms = [
 const housePlans = houseSeries.flatMap(([series, desc, profile, wall, roof, trim, tone], style) =>
   houseForms.map(([form, w, d, floors, feature, extra], variant) => ({
     id: style * 6 + variant,
+    villa: style === 10,
     style,
     variant,
-    name: series + ' ' + form,
-    desc,
-    feature,
+    name: style === 10 ? 'Kartano ' + form : series + ' ' + form,
+    desc: style===10 ? 'Muuttovalmis jättikartano · autotalli ja tason 3 studio' : desc,
+    feature: style===10 ? 'Elokuvasali, kirjasto ja sviitti' : feature,
     profile,
     wall,
     roof,
     trim,
     tone,
-    w,
-    d,
-    floors,
-    price: 240 + style * 60 + extra,
-    area: Math.round(w * d * floors),
+    w: style===10 ? 11.6 + variant*.16 : w,
+    d: style===10 ? 9.2 + variant*.1 : d,
+    floors: style===10 ? 2 : floors,
+    storeys: style===10 ? 4 : floors,
+    price: 240 + style * 60 + extra + (style === 10 ? 660 : 0),
+    area: style===10 ? Math.round((11.6 + variant*.16)*(9.2+variant*.1)*4) : Math.round(w * d * floors),
   })),
 );
 function houseModel(plan, base = 0.27) {
   const { w, d, wall, roof, trim, floors, style, variant, profile } = plan;
   const X = w / 2,
     Z = d / 2,
-    H = floors * 3.1,
+    H = plan.storeys * 3.1,
     wood = 0xb57948,
     iron = 0x29363a;
   // Batch all opaque pieces into one draw call, also for the shop preview.
@@ -274,10 +277,48 @@ function houseModel(plan, base = 0.27) {
         pane(i * width, -h / 2 + 0.015, 0.32, 0.22, 0.21, 0.23, i > 0 ? 0xc04441 : 0x52773a);
     }
   }
-  const broad = variant === 2 || style === 7;
-  for (let f = 0; f < floors; f++) {
+  const broad = variant === 2 || style === 7 || plan.villa;
+  if (plan.villa) {
+    const u = X*.61, span = min(3.9,X*.72);
+    box(u,1.31,Z+.07,span,2.64,.16,iron);
+    for(let i=0;i<13;i++) box(u,.1+i*.192,Z+.166,span-.18,.177,.04,i===10?0x527489:0x34434a);
+    for(let i=0;i<4;i++) box(u+(i-1.5)*span*.22,2.02,Z+.193,span*.194,.13,.025,0x92c4d2);
+    box(u,2.55,Z+.18,span-.25,.048,.045,0xffeda4);
+    for(const s of [-1,1]) box(u+s*(span/2-.055),1.31,Z+.17,.105,2.63,.085,trim);
+    // Stone cornices, recessed brass detailing and glazed upper galleries.
+    for(const y of [6.2,9.3]){
+      box(0,y,0,w+.55,.23,d+.56,roof);
+      box(0,y-.14,Z+.22,w+.45,.065,.09,trim);
+      windowAt(false,1,0,y+1.5,1.66,2.4);
+      box(0,y,Z+.63,w-.26,.16,1.3,iron);
+      box(0,y+1.06,Z+1.22,w-.24,.075,.09,trim);
+      for(let x=-X+.2;x<X;x+=.32)box(x,y+.52,Z+1.22,.04,1.02,.04,iron);
+    }
+    for(const s of [-1,1]){
+      box(s*(X-.21),H/2,Z+.18,.41,H,.48,wall);
+      box(s*(X-.21),H/2,Z+.44,.085,H,.052,trim);
+      box(s*(X-.21),H+.28,Z+.17,.78,.26,.88,roof);
+    }
+    // Crown with a stepped central pediment and two rooftop lanterns.
+    for(const s of [-1,1]){
+      box(s*(X-1),H+.63,0,.94,1.32,1.15,roof);
+      box(s*(X-1),H+1.23,0,1.1,.12,1.33,trim);
+      box(s*(X-1),H+.87,.59,.65,.49,.05,0xffdf96);
+    }
+    for(const s of [-1,1]){
+      tri([-3,H+.26,s*(Z+.31)],[0,H+1.68,s*(Z+.31)],[3,H+.26,s*(Z+.31)],wall);
+      box(s*1.54,H+.99,0,3.55,.18,d+.82,roof,-s*.44);
+      box(s*1.54,H+.92,Z+.43,3.55,.105,.09,trim,-s*.44);
+    }
+    box(0,H+.85,Z+.37,.52,.52,.07,trim,PI/4);
+    box(0,H+.85,Z+.43,.33,.33,.06,iron,PI/4);
+    box(0,H+.05,0,w+.72,.24,d+.72,iron);
+    box(0,H-.1,Z+.24,w+.65,.05,.22,0xffdf99);
+    for(let i=0;i<6;i++)box(-X+.18+i*.102,H/2,Z+.1,.061,H,.18,wood);
+  }
+  for (let f = 0; f < plan.storeys; f++) {
     for (let s of [-1, 1]) {
-      windowAt(false, 1, s * X * 0.61, 1.55 + f * 3.1, broad ? X * 0.63 : X * 0.45, broad ? 2.36 : 1.55);
+      if (!plan.villa || f || s < 0) windowAt(false, 1, s * X * 0.61, 1.55 + f * 3.1, broad ? X * 0.63 : X * 0.45, broad ? 2.36 : 1.55);
       windowAt(false, -1, s * X * 0.54, 1.56 + f * 3.1, X * 0.66, 1.72);
       for (let k of [-1, 1]) windowAt(true, s, k * Z * 0.52, 1.58 + f * 3.1, Z * 0.51, 1.53);
     }
@@ -294,7 +335,7 @@ function houseModel(plan, base = 0.27) {
     depth = [0.98, 1.38, 1.77, 0.6, 1.48, 1.71][variant];
   const top = floors === 2 ? 3.12 : 2.64;
   box(0, top, Z + depth / 2, aw, 0.165, depth + 0.12, variant === 2 ? wood : roof);
-  if (variant > 0 && variant !== 3) {
+  if (!plan.villa && variant > 0 && variant !== 3) {
     for (let s of [-1, 1])
       box(s * (aw / 2 - 0.1), top / 2 - 0.36, Z + depth - 0.11, 0.14, top + 0.72, 0.14, trim);
   }

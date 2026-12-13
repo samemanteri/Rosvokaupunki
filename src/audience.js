@@ -1,5 +1,5 @@
 // A pair is a short thread. The second speaker is another regular in this local channel.
-// The player's input is shown with textContent, never persisted or sent to a service.
+// Display as text only. Local memory and optional loopback inference live in npc-memory.js.
 const regulars = [
   [
     'Sini',
@@ -297,6 +297,8 @@ function chatLine(actor, line, chorus = false) {
 }
 function resetLiveChat() {
   channelChat.work = null;
+  channelChat.people = {};
+  channelChat.lastTalk = null;
   channelChat.turns = Object.create(null);
   channelChat.queue = [];
   channelChat.chorus = [];
@@ -343,6 +345,7 @@ function chatFrame(w) {
 }
 function replyToText(w, message) {
   chatLine(-1, message);
+  recallNPC('live',channelChat);
   const { lines, chorus } = audienceAnswers(channelChat, message);
   if (chorus) {
     if (!channelChat.chorus.length) channelChat.due = w.onAir + 0.12;
@@ -350,7 +353,17 @@ function replyToText(w, message) {
       return chatLine(9, 'Hetkinen, sanotaan ensin edelliset!');
     channelChat.chorus.push(...lines);
   } else {
-    for (const [actor, text] of lines) chatLine(actor, text);
+    if(npcForgetRequest(message)){forgetNPC('live');channelChat.people={};}
+    if(npcForgetRequest(message)||/sanokaa/i.test(message)){
+      for(const [actor,text] of lines)chatLine(actor,text);
+    }else{
+      const [id,fallback]=lines[0];
+      npcRecord('live',channelChat,message,id,fallback,(text,ai)=>{
+        if(book.work!==w || !streamJob())return;
+        chatLine(id,text);
+        if(!ai)for(const [actor,line] of lines.slice(1))chatLine(actor,line);
+      });
+    }
     channelChat.next = max(channelChat.next, w.onAir + 4);
   }
   audienceBonus(w);
@@ -387,7 +400,11 @@ function audienceAnswers(state, message, direct = -1) {
             .split(/[^a-zäöå]+/i)
             .includes(r.name.toLowerCase()),
         );
-  if (answerEveryday(state, message, named, answer)) return result;
+  const replies=dialogue(state,message,named);
+  if(replies) {
+    result.lines=replies;
+    return result;
+  }
   const topic = regulars.findIndex((r) => r.pattern.test(message));
   const actor = named >= 0 ? named : topic >= 0 ? topic : (state.spoken++ + book.streams) % regulars.length;
   const profile = regulars[actor];

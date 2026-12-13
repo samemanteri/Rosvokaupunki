@@ -63,6 +63,7 @@ function computerReady() {
   );
 }
 function openComputer() {
+  if(layoutNow()?.penthouse) return toast('Pelitietokone on 2. kerroksessa');
   if (!computerReady()) {
     if (room?.plan?.floors === 2 && !layoutNow().upper) return toast('Tietokone on yläkerrassa');
     return toast(homeNow() ? 'Kävele tietokoneen viereen' : 'Tietokone on omassa kodissa · U avaa puhelimen');

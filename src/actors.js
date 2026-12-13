@@ -4,34 +4,33 @@ function makePeople() {
   variants = [GLB.actor];
   for (let color of [0x29495a, 0x843d39, 0x3e7660, 0x8493a3, 0xd1bb93, 0x51384b, 0x193455]) {
     let root = GLB.actor.clone(true);
-    let tint = col(color);
-    root.traverse((o) => {
-      if (!o.isMesh) return;
-      // Give pedestrians distinct silhouettes while keeping the same joint rig.
-      if (o.name === 'chest' && variants.length % 3 !== 1) {
-        const geo = o.geometry.clone(),
-          position = geo.attributes.position;
-        for (let i = 0; i < position.count; i++)
-          if (position.getZ(i) > 0.115) position.setZ(i, 0.115 + (position.getZ(i) - 0.115) * 0.08);
-        o.geometry = geo;
-      }
-      if (o.name === 'head' && variants.length % 2 === 0) {
-        const geo = o.geometry.clone(),
-          position = geo.attributes.position;
-        for (let i = 0; i < position.count; i++) if (position.getZ(i) < -0.128) position.setZ(i, -0.126);
-        o.geometry = geo;
-      }
-      o.geometry = o.geometry.clone();
-      let c = o.geometry.attributes.color;
-      for (let i = 0; i < c.count; i++) {
-        let r = c.getX(i),
-          g = c.getY(i),
-          b = c.getZ(i);
-        if (r > 0.6 && g < 0.3 && b < 0.05) c.setXYZ(i, tint.r, tint.g, tint.b);
-        else if (r > 0.3 && r < 0.6 && g < 0.14 && b < 0.03)
-          c.setXYZ(i, tint.r * 0.48, tint.g * 0.48, tint.b * 0.48);
-      }
-    });
+    const parts = {};
+    root.traverse(o => { if (o.isMesh) parts[o.name] = o; });
+    const i = variants.length - 1;
+    // Bake shared outfits once per pedestrian type, keeping the leg solver unchanged.
+    const rig = {parts};
+    stylePerson(rig, {
+      cut: ['short','tail','bun','cap','short','curly','cap'][i],
+      pack: i === 0 || i === 3,
+      glasses: i === 2 || i === 4,
+      skin: [0xb87854,0xe5ac85,0x854d34,0xd19670,0xc58b6a,0x995e42,0xd49b77][i],
+      hair: [0x34241c,0x9c5030,0x271e20,0x73432a,0xb9a892,0x33231f,0x423629][i],
+      pants: [0x374155,0x232334,0x414442,0x314866,0x584236,0x242b37,0x172638][i],
+      shoes: [0x292931,0xd4cabc,0x713925,0x262733,0x452a24,0xc0ad8e,0x141820][i],
+      bag: i ? 0x7d4835 : 0x233440,
+    },color);
+    // Vary the torso and jaw without scaling the feet or changing leg lengths.
+    const build = [1.08,.88,.95,1.04,1.14,.91,1.07][i];
+    const stature = [1.03,.96,1.01,1.08,.95,.94,1.02][i];
+    parts.chest.scale.set(build,stature,.45+.55*build);
+    parts.head.scale.set((.9+.1*build)/build,1/stature,1/(.45+.55*build));
+    const pos = parts.head.geometry.attributes.position;
+    for(let k=0;k<pos.count;k++){
+      const jaw = clamp(-pos.getY(k)*11,0,1);
+      pos.setX(k,pos.getX(k)*(1+(build-1)*jaw));
+    }
+    for(const items of Object.values(rig.style.extras))
+      for(const item of items) if(!item.visible) item.parent.remove(item);
     variants.push(root);
   }
   const c = canvas(128),
@@ -67,7 +66,7 @@ function person(n, detached = false) {
   g.add(body);
   body.traverse((o) => {
     if (o.isMesh) {
-      parts[o.name] = o;
+      if (o.name) parts[o.name] = o;
       o.castShadow = true;
       o.receiveShadow = true;
     }

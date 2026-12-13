@@ -6,10 +6,10 @@ Avaa projektin index.html tai toimitettu Rosvokaupunki.html työpöytäselaimess
 
 - Pidä vauhdissa Shift pohjassa ja käännä A- tai D-näppäimellä. Kevennä ohjausta ja vapauta Shift, niin pito palautuu. S jarruttaa ja peruuttaa. Välilyönti käyttää käsijarrua. Jarrutuksesta ja luistosta jää kumia kadulle. Jäljet säilyvät nykyisessä kaupungissa, kunnes vanhimmat korvataan. Matkustus ja uudelleenlataus tyhjentävät ne.
 - Autot ja moottoripyörät pysyvät ajokuntoisina myös kovissa kolareissa. Vanha rikkoutunut ajoneuvo palautuu ehjänä. Törmäys hidastaa tai kimmauttaa, driftatessa näkyy rengassavua.
-- Paina U ja valitse **Musiikki**. Valitse kanava ja paina kappaleen nimeä. Nuolilla vaihdat kappaletta, sydämellä tallennat suosikin. Valitse rajaukseksi Pelissä, Laulu, Soitinmusiikki tai Suosikit. Palaa peliin U:lla tai Escillä. Toisto jatkuu taustalla. Näppäimet 8 ja 9 vaihtavat kappaletta ja 0 keskeyttää tai jatkaa. Äänenvoimakkuus säädetään soittimessa.
-- Pidä music-kansio HTML-pelin vieressä. Peli sisältää 26 paikallista kappaletta kymmenellä kanavalla. 24 muuta voi avata painamalla nimeä ja sitten Kuuntele Sunossa. Jos sinulla on kappale tiedostona, valitse se ja käytä Tuo tiedosto -painiketta. Selain tallentaa sen paikallisesti, jos tilaa riittää. Tuotu tiedosto saa olla enintään 40 Mt. Radio.html näyttää molemmat Suno-versiot kaikista 50 kappaleesta. Peli ei lataa lisää Suno-kappaleita automaattisesti.
+- Paina U ja valitse **Musiikki**. Valitse kanava ja paina kappaleen nimeä. Nuolilla vaihdat kappaletta, sydämellä tallennat suosikin. Soitettavat näyttää pelissä toimivat kappaleet. Kaikki ja Suno-linkit näyttää lisäksi verkkolinkit. Linkin valinta ei pysäytä musiikkia. Palaa peliin U:lla tai Escillä. Toisto jatkuu taustalla. Näppäimet 8 ja 9 vaihtavat kappaletta ja 0 keskeyttää tai jatkaa. Äänenvoimakkuus säädetään soittimessa.
+- Pura ZIP-paketti kokonaan ja pidä music-kansio HTML-pelin vieressä. Yhden tiedoston versiossa kappaleet ovat mukana HTML-tiedostossa. Peli sisältää 26 paikallista kappaletta kymmenellä kanavalla. 24 muuta voi avata painamalla nimeä ja sitten Kuuntele Sunossa. Jos sinulla on kappale tiedostona, valitse se ja käytä Tuo tiedosto -painiketta. Selain tallentaa sen paikallisesti, jos tilaa riittää. Tuotu tiedosto saa olla enintään 40 Mt. Radio.html näyttää molemmat Suno-versiot kaikista 50 kappaleesta. Peli ei lataa lisää Suno-kappaleita automaattisesti.
 - **Mun Tube → Muiden kuvat** näyttää 12 hahmon kuvapäivitykset. Kuvia on alussa 12. Uusi kuva ilmestyy 60 aktiivisen pelisekunnin välein, kunnes 24 eri kuvaa on julkaistu. Voit avata kuvan, tykätä ja siirtyä tekijän chattiin. Omat kuvat säilyvät erillisessä Galleriassa.
-- **Mun Tube → Chatti** toimii ilman striimiä. Kokeile ”Onko kiva päivä?”, ”Pete, laita kuva”, ”Laittakaa kuvia” ja ”Sanokaa 67”. Kun uusia kuvia ei enää ole, hahmot jakavat aiempia kuvia. Pelihahmot vastaavat paikallisesti. Chattia ei lähetetä verkkoon eikä säilytetä uudelleenlatauksessa. Tykkäykset ja kuvien järjestys tallentuvat.
+- **Mun Tube → Chatti** toimii ilman striimiä. Kokeile ”Onko kiva päivä?”, ”Pete, laita kuva”, ”Laittakaa kuvia” ja ”Sanokaa 67”. Kun uusia kuvia ei enää ole, hahmot jakavat aiempia kuvia. Pelihahmot vastaavat paikallisesti. Viimeiset tekstikeskustelut tallentuvat selaimeen. Tykkäykset ja kuvien järjestys tallentuvat.
 
 ### U → Uudet 15
 
@@ -58,6 +58,28 @@ Avaa **U → Lisää sovelluksia → Liikkeet → Mene ovelle**. Sama pikamatka 
 
 Myös **K → Lähikauppa** avaa ostoskorin ja repun. Valitse tuotteet plus- ja miinuspainikkeilla. Maksu vähennetään pelirahasta vasta, kun painat Maksa. Sulkeminen peruu maksamattoman korin. Ostetut tuotteet säilyvät repussa ja niitä voi käyttää samasta valikosta. Omena ja patonki nopeuttavat kävelyä, banaani ja korvapuusti juoksua, maito ja marjamehu lisäävät hyppyvoimaa. Vaikutus vähenee vain pelin käydessä.
 
+## Juttele pelihahmoille
+
+Mene jalan lähelle ohikulkijaa ja paina **Enter**. Kirjoita viesti ja lähetä Enterillä. **V** aloittaa valmiin keskustelun. Ohikulkijoilla on omat nimet, harrastukset, kävelyvauhdit ja tauot. Kysy vaikka ”Minne menet?” tai ”Mitä harrastat?”.
+
+Avaa **U → Mun Tube → Chatti** ja valitse hahmo tai Kaikki. Samat keskustelutoiminnot ovat käytössä striimin tekstichatissa. Kokeile ”Liisa kerro tarina”, ”Entä sitten?”, ”Kysy jotain” tai ”Kerro vitsi”. Voit myös sanoa ”Mun nimi on Kipa”, ”Tykkään jääkiekosta” ja ”Muistatko minut?”.
+
+### Vapaat keskustelut ja pysyvä muisti
+
+1. Avaa **NPC.cmd** projektista tai puretusta pelipaketista. Odota ilmoitusta **Qwen valmis** ja jätä ikkuna auki. Käynnistin käyttää tämän koneen Unslothin Nodea, llama.cpp:tä ja valmiiksi ladattua Qwen 4 35B A3B -mallia. Malli ei sisälly ZIP-pakettiin. Sulje palvelin Ctrl+C:llä pelaamisen jälkeen.
+2. Avaa paikallinen peli. Qwen toimii kadulla kirjoitettaessa, Mun Tubessa ja striimin tekstichatissa. **Qwen ✓** kertoo mallin vastanneen. Kun malli ei vastaa, peli jatkaa valmiilla repliikeillä. Vastaukset voivat sisältää virheitä. Muilla verkkosivuilla malli on oletuksena pois käytöstä.
+3. Kokeile ”Muista että kissani nimi on Nöpö”. Avaa myöhemmin sama peli samassa selainprofiilissa ja kysy samalta hahmolta ”Mikä kissani nimi on?”.
+
+Jokaisesta keskustelusta säilyy enintään 24 viimeistä tekstiviestiparia, 16 poimittua muistiinpanoa ja nimimerkki sekä mieltymys. Malli saa viimeisimmät yhdeksän viestiparia ja enintään kahdeksan muistiinpanoa kyseiseltä puhujalta. Kadun, striimin, ryhmän ja yksityisviestien muistit ovat erillisiä. Muisti ei kuulu JSON-varmuuskopioon. Yksityinen selaus ja sivustotietojen poisto voivat hävittää sen. Älä syötä salaisuuksia.
+
+**Tyhjennä** poistaa kyseisen Mun Tube -keskustelun muistin. **J → Asetukset → Tyhjennä hahmojen muistit** poistaa kaikkien hahmojen keskustelumuistit. Qwenin voi kytkeä pois samoista asetuksista.
+
+## Poseeraukset ja etsintäkuvat
+
+Paina ulkona jalan **2** tai avaa **J → Omat → Poseeraukset**. Valitse Salamanisku, Siivet, Voittaja, Tervehdys tai Pyörähdys. **Valitse ja esitä** tallentaa suosikin. Paina **3** esittääksesi sen uudelleen. Liikkuminen keskeyttää esityksen. Koulussa numerot toimivat edelleen vastausnäppäiminä.
+
+Jokainen kuva tehdään hahmosi nykyisestä asusta. Nimen ja asun voit vaihtaa painamalla **Y**. Paina **Kuva galleriaan**, jos haluat säilyttää julisteen pelipuhelimen Galleriassa. Juliste näkyy myös etsintätason noustessa. Poseeraus itsessään ei muuta etsintätasoa.
+
 ## Ohjaus
 
 | Näppäin | Mitä tapahtuu |
@@ -97,7 +119,7 @@ Myös **K → Lähikauppa** avaa ostoskorin ja repun. Valitse tuotteet plus- ja 
 
 ## Puhekuplat ja minipelit
 
-Jalan voit tervehtiä ohikulkijaa painamalla **V**. Lähellä oleva ohikulkija pysähtyy juttelemaan. Paina **Enter**, kirjoita enintään 100 merkkiä ja paina uudestaan **Enter**. Teksti näkyy oman hahmosi yllä. Keskustelut toimivat paikallisesti ja vastaukset käyttävät valmiita suomenkielisiä repliikkejä. Kirjoitettua puhetta ei tallenneta.
+Jalan voit tervehtiä ohikulkijaa painamalla **V**. Lähellä oleva ohikulkija pysähtyy juttelemaan. Paina **Enter**, kirjoita enintään 100 merkkiä ja paina uudestaan **Enter**. Teksti näkyy oman hahmosi yllä. Kirjoitetut keskustelut tallentuvat paikallisesti. Hahmon vastauksessa voi kestää hetki.
 
 **U → Pelit** avaa puhelimen pelihyllyn. Omassa kodissa mene tietokoneen viereen ja paina **O**. Kaksikerroksisissa taloissa kone on yläkerran työpöydällä, yksikerroksisissa sisäänkäynnin vasemmalla puolella ja valmiina ostetussa asunnossa olohuoneen pöydällä.
 
@@ -274,3 +296,28 @@ Muokattavat lähteet ovat src/-kansiossa. Katso AGENTS.md ja docs/skills/. Nykyi
 - Korkeustiedot [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), haettu 12.12.2026. [Aineiston lähteet ja lisenssit](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Korkeudet sisältyvät h-taulukkoon erillään OSM-vektoreista.
 - Three.js r128 ja GLTFLoader, MIT. Lisenssi src/vendor/LICENSE.
 
+
+## Maaston materiaalit
+
+Pelin mukana tulevat Poly Havenin [Grass Ground](https://polyhaven.com/a/grass_ground), [Leafy Grass](https://polyhaven.com/a/leafy_grass), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Gravel Road](https://polyhaven.com/a/gravel_road) ja [Rock Face](https://polyhaven.com/a/rock_face). Koonti lukee JPG-tiedostot assets-kansiosta ja upottaa ne peliin.
+
+## Drift-viritys
+K → oma auto tai moottoripyörä → Drift-viritys. Myös J → Omat → Virityspaja. Maksuton valinta tallentuu kummallekin erikseen. Aja eteenpäin yli 15 km/h ja pidä Shift pohjassa kääntyessäsi A- tai D-näppäimellä. Vapauta Shift ja suorista ohjaus. Viritys säilyttää enemmän vauhtia ja kasvattaa luistokulmaa. Laina-ajoneuvoissa on vakioasetukset.
+
+## Suuri kartta (M)
+Kahdeksan keskustaa muodostavat 2 × 4 ruudukon. Keltainen piste näyttää sijaintisi. Kulje tai aja viereisen alueen reunalle. Kaupungin nimipainike näyttää lähestyvän rajan ja etäisyyden siihen. Alue latautuu rajalla, ja matka jatkuu vapaalta tieltä. Keikan aikana peli kysyy luvan sen keskeyttämiseen. Kartan painallus pikamatkustaa jalan. Ulkoreunalla on edelleen verkkohaku. Ruudukko ja etäisyydet ovat pelin omia.
+
+## Mun Tube – Videot
+Avaa G ja paina Video. V kääntää kameran kävellessä. Lopeta-painike avaa luonnoksen. Anna nimi ja julkaise. Kuvaus päättyy 30 sekunnin kohdalla tai kameraa suljettaessa. U → Mun Tube → Videot näyttää omat luonnokset ja julkaisut sekä muiden hahmojen videot. Kaksi on heti katsottavissa ja kolme lisää ilmestyy 90 sekunnin peliajan välein. Videoissa ei ole ääntä. Vain pelin kuva tallentuu. Videot tallentuvat selaimen IndexedDB-tietokantaan erillään pelitallennuksesta. Ne eivät siirry tallennustiedoston mukana eivätkä mene internetiin. Selaimen sivustotietojen tyhjennys poistaa ne.
+
+## Kuvakulmat
+F2 tai ruudun F2-painike vaihtaa kuvakulmaa takaa eteen ja siitä omiin silmiin. Autossa näet ratin, kuljettajan kädet ja mittariston. Nopeus on auton pelinopeus kilometreinä tunnissa. Kierrosluku on nopeuteen ja kaasuun perustuva arvio. Moottoripyörällä Silmin seuraa kuljettajan kypärää ja pyörän kallistusta. Hiirtä vetämällä voit katsoa ympärillesi. Tavallinen näkymä tallentuu peliin. G-kameralla on erillinen valinta ja V vaihtaa selfieen. F2 toimii myös videota tallennettaessa.
+
+## Luksus ja autotalli
+K → Selaa tontteja ja taloja → Luksus. Kuusi taloa maksavat 1 500–2 170 € sekä tontin hinnan. Aja oma ajoneuvo tumman nosto-oven eteen, pysähdy ja paina F. Paina jalan F saman oven kohdalla noutaaksesi ajoneuvon. Yksi tallipaikka taloa kohti. K-valikon kutsu vapauttaa paikan myös toisesta kaupungista. Talli toimii säilytyspaikkana, eikä sillä ole erillistä käveltävää sisätilaa.
+
+## Jättikartanot
+Kaikki kuusi Luksus-mallia ovat nelikerroksisia (427–481 m²). Myös vanhat Luksus-kodit saavat uuden sisustuksen ja tason 3 studion. Hinnat säilyvät. Alakerrassa on ruokasali, keittiö ja takka. Portaat vievät makuuhuoneeseen ja striimaamoon (O avaa pelit, 6 käynnistää lähetyksen koneen luona). F hissin ovella tai F3 muualla kartanossa avaa kerrosvalinnan 1–4. Hissiä ei voi käyttää portailla tai kuvaamisen aikana. Kolmannessa kerroksessa O avaa Mun Tuben videovalikon. Sieltä pääset portaita pitkin ylimmän kerroksen sviittiin. Poreallas, takka ja kirjasto ovat sisustusta. Valitse hissistä 1 palataksesi alakertaan.
+
+## Testaustila
+Esc → Testaustila → syötä koodi. Rajaton saldo näkyy ∞ € TESTI -merkinnästä. Testipelillä on oma tallennus, joka kopioidaan tavallisesta pelistä vain ensimmäisellä avauskerralla. Esc → Testaustila → Palaa tavalliseen peliin. Gallerian ja videoiden tiedostot ovat selaimessa yhteisiä. Koodi on pelin sisäinen ominaisuus, eikä se suojaa tiedostoja.
