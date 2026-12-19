@@ -15,7 +15,7 @@ function placeMarket(saved) {
     )
     .sort((a, b) => dist(a, start) - dist(b, start) || a.b.id - b.b.id);
   const d =
-    (saved?.market && choices.find((p) => p.b.id === saved.door)) ||
+    (saved?.market && !saved.shopId && choices.find((p) => p.b.id === saved.door)) ||
     choices.find((p) => dist(p, start) > 64 && p.b.id !== saved?.door) ||
     choices.find((p) => p.b.id !== saved?.door);
   if (!d) return;
@@ -68,13 +68,16 @@ function visitMarket(d) {
 }
 function marketInside(box) {
   const pine = 0xbd8453,
-    steel = 0x203f41,
+    steel = room.shopId?parseInt(shopStyles[room.kind][0].slice(1),16):0x203f41,
     cream = 0xffe6bc;
   const sign = (text, x, h, y, w) => civicPlacard(text, 0x126649, roomScene, x, h, y, w);
-  sign('LÄHIKAUPPA', 0, 2.77, 4.4, 4.7);
+  sign(room.shopId?room.name:'LÄHIKAUPPA', 0, 2.77, 4.4, 4.7);
   for (let i = 0; i < 10; i++)
     for (let j = 0; j < 9; j++)
       box(i - 4.5, -0.025, j - 4, 0.998, 0.05, 0.998, (i + j) % 2 ? 0xe7d9bf : 0xd9cdb7);
+  const categories=[['LEIVÄT','KAHVI'],['LEIPÄ','JUOMAT'],['PAIDAT','HOUSUT'],['KUKAT','RUUKUT'],
+    ['KIRJAT','LEHDET'],['RUOKA','JUOMAT'],['HIUKSET','HOITO'],['TERVEYS','HYVINVOINTI'],
+    ['ÄÄNI','LAITTEET'],['KOTI','SISUSTUS'],['KELLOT','KORUT'],['VARUSTEET','HUOLTO']];
   const colors = [0xf1ad25, 0xd94743, 0x247762, 0xffe9ad, 0x4b89bc, 0xc55833, 0xe393b4, 0x9aac47];
   // Batch cartons, labels, tins and shelf lips so the shelves stay inexpensive.
   const goods = [];
@@ -90,8 +93,8 @@ function marketInside(box) {
         const u = x + (0.5 + k - n / 2) * 0.22,
           H = 0.18 + ((k + row) % 3) * 0.035;
         const color = colors[(floor(k / 3) + row * 2 + tiers) % colors.length];
-        add(u, z + H / 2 + 0.033, y - 0.423, 0.184, H, 0.187, color);
-        add(u, z + H * 0.55, y - 0.522, 0.135, 0.048, 0.009, 0xffeedb);
+        add(u, z + H / 2 + 0.0275, y - 0.423, 0.184, H, 0.187, color);
+        add(u, z + H * 0.55, y - 0.52, 0.135, 0.048, 0.009, 0xffeedb);
         if (row % 2) add(u, z + H + 0.048, y - 0.43, 0.082, 0.042, 0.08, 0xfef1d4);
         if (k % 3 === 0) add(u, z - 0.046, y - 0.592, 0.152, 0.08, 0.008, 0xffc244);
       }
@@ -101,11 +104,21 @@ function marketInside(box) {
     rack(s * 3.13, 3.98, 3.23, 5);
     rack(s * 3.18, 0.27, 2.51, 3);
     box(s * 3.18, 1.52, 0.23, 2.54, 0.08, 0.83, pine);
-    sign(s < 0 ? 'LEIPÄ' : 'JUOMAT', s * 3.18, 1.81, 0.17, 2.35);
+    box(s*3.18,1.76,.21,2.37,.48,.07,steel);
+    sign(categories[room.shopId?room.kind:1][s<0?0:1], s * 3.18, 1.81, 0.17, 2.35);
     for (let j = 0; j < 2; j++) {
       const x = s * (2.5 + j * 1.35);
-      box(x, 0.49, -2.61, 1.28, 0.94, 1.13, pine, true);
+      box(x, 0.48, -2.61, 1.28, 0.96, 1.13, pine, true);
       for (const offset of [-1, 1]) box(x, 0.99, -2.61 + offset * 0.55, 1.3, 0.17, 0.061, steel);
+      if(room.shopId&&![0,1,5,7].includes(room.kind)){
+        for(let k=0;k<4;k++){
+          const h=.19+.05*k;
+          const u=x+(k-1.5)*.277;
+          box(u,.96+h/2,-2.61,.26,h,.52,colors[k+j]);
+          box(u,.96+h,-2.61,.28,.05,.54,cream);
+        }
+        continue;
+      }
       for (let k = 0; k < 5; k++)
         for (let m = 0; m < 4; m++) {
           const fruit = mesh(
@@ -173,7 +186,7 @@ function readMarket(s) {
 function marketHint() {
   const pay = atMarketTill();
   return (
-    (pay ? '<kbd>T</kbd> Asioi kassalla' : 'Lähikauppa · Kävele kassalle') +
+    (pay ? '<kbd>T</kbd> Asioi kassalla' : (room.shopId?'Liike':'Lähikauppa')+' · Kävele kassalle') +
     (roomExitNear() ? ' · <kbd>F</kbd> Ulos' : '')
   );
 }

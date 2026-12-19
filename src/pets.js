@@ -134,7 +134,7 @@ function followCompanion(dt){
   }
   p.phase+=moved*6;
   const hop=id==='rabbit',stride=moved?sin(p.phase):0;
-  p.root.position.set(p.x,ground(p.x,p.y)+(stair(p.x,p.y) ? .079:.018),-p.y);p.root.rotation.y=-p.heading;
+  p.root.position.set(p.x,ground(p.x,p.y)-(room?0:min(.39,lakeDepth(p.x,p.y)))+(stair(p.x,p.y) ? .079:.018),-p.y);p.root.rotation.y=-p.heading;
   p.body.position.y=abs(stride)*(hop ? .19:.027);
   for(const [leg,sign] of p.legs)leg.rotation.x=stride*.52*(hop?1:sign);
   p.tail.rotation.y=sin(clock*(id==='dog'?8:2))*.67;

@@ -51,7 +51,37 @@ function homeBlocked(a, x, y, r) {
     (b) => b.upper === a.upper && abs(x - b.x) < b.w / 2 + r && abs(y - b.y) < b.d / 2 + r,
   );
 }
+function onBalcony(a=layoutNow()){
+  return !!a?.upper && player.y < -a.Y-.15;
+}
+function atJumpRail(){
+  const a=layoutNow();
+  return onBalcony(a)&&room.shell&&!player.jumpY&&player.y<-a.Y-a.depth+.92;
+}
+function jumpFromDeck(){
+  const a=layoutNow(),shell=room.shell,heading=room.angle;
+  const h=shell.position.y+homeRise*(a.penthouse?3:1);
+  const pos=V(player.x,0,a.Y+a.depth+.38).applyQuaternion(shell.quaternion).add(shell.position);
+  const x=pos.x,y=-pos.z;
+  if(inCustody()||blocked(x,y,.38)||cars.some(c=>intersectsCar(c,x,y)))return toast('Alapuolella on este. Siirry sivulle.');
+  closeFinder();
+  leaveRoom(false);
+  Object.assign(player,{x,y,heading,jumpY:max(.1,h-height(x,y)),vy:3.6*Math.sqrt(infinityMove()),vx:sin(heading)*5*infinityMove(),vyPlanar:cos(heading)*5*infinityMove()});
+  cam.yaw=heading;cam.reach=null;
+  pose(player,0,0);updateCamera(0);
+}
 function homeCameraHit(a, x, y, h) {
+  if(onBalcony(a)){
+    if(y>=-a.Y-.15)return true;
+    if(h<homeRise+.16)return true;
+    if(-y<a.Y+a.depth && h>2*homeRise-.16)return true;
+    const shell=room.shell;
+    if(shell){
+      const u=V(x,h,-y).applyQuaternion(shell.quaternion).add(shell.position);
+      if(blocked(u.x,-u.z,.18)&&-y>a.Y+.45)return true;
+    }
+    return false;
+  }
   if(outsideHome(a,x,y,.12))return true;
   if(a.upper&&abs(y+a.Y)<.26&&h>homeRise+2.28)return true;
   if (a.levels === 1) return false;
@@ -109,7 +139,21 @@ function furnishPlan(door, box, hue) {
     level.visible=true;
     level.rotation.y=-shell.rotation.y;
     level.position.copy(shell.position).applyQuaternion(level.quaternion).negate();
-    if(a.penthouse)level.position.y-=2*homeRise;
+    const low=a.penthouse?2*homeRise:0;
+    level.position.y-=low;
+    const exterior=houseModel(plan,shell.userData.base,{low,high:low+levels*homeRise});
+    exterior.position.y=-low;
+    exterior.name='home-exterior';
+    roomScene.add(exterior);
+    paintNear(shell.position.x,-shell.position.z);
+    for(const c of cars){
+      placeCar(c,0);
+      c.g.visible=hypot(c.x-door.x,c.y-door.y)<230;
+    }
+    for(const p of peds){
+      p.g.visible=hypot(p.x-door.x,p.y-door.y)<145;
+      if(p.g.visible)pose(p,0,0);
+    }
   }
   const white = 0xf5ebd6,
     timber = 0x9c6036,
@@ -152,6 +196,7 @@ function furnishPlan(door, box, hue) {
       for(const s of [-1,1]){
         if(sideWall)holes.push([s*plan.d*.26,1.58,plan.d*.255,1.53]);
         else if(!front)holes.push([s*plan.w*.27,1.56,plan.w*.33,1.72]);
+        else if(plan.villa&&s<0&&!up&&!a.penthouse)holes.push([-(X+2.18)/2,1.55,X-2.58,2.36]);
         else if(!plan.villa||s<0)holes.push([s*plan.w*.305,1.55,plan.w*(wide ? .315:.225),wide?2.36:1.55]);
         else holes.push([X-1.09,1.55,1.65,2.1]);
       }
@@ -218,6 +263,7 @@ function furnishPlan(door, box, hue) {
     piece(center, 0.012, 0, rugW, 0.024, 3.42, hue);
     piece(center, 0.027, 0, rugW - 0.25, 0.009, 3.13, oat);
     for (let i = 0; i < 8; i++) piece(center, 0.033, -1.34 + 0.38 * i, rugW - 0.32, 0.006, 0.054, hue);
+    if(plan.villa&&!up&&!a.penthouse)garagePassage(piece,false,Y);
     if(plan.villa) buildLift(piece,Y,(a.penthouse?3:1)+k);
     if(plan.villa) mansionDecor(piece,X,Y,up,a.penthouse);
     if(a.penthouse) continue;

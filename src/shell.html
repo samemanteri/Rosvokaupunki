@@ -168,6 +168,10 @@
       #pointer[hidden] {
         display: none;
       }
+      #offers:has(.royal-heading){background:linear-gradient(142deg,#30202d,#15141c 54%,#251723);border:1px solid #977749;border-radius:14px;padding:12px;color:#fff0d3}
+      .royal-heading{font:600 16px Georgia,serif;letter-spacing:1.6px;color:#ffdd97;text-align:center;padding:10px 0 15px;border-bottom:1px solid #82653f;margin-bottom:12px}
+      #offers:has(.royal-heading) :is(select,button.buy){background:linear-gradient(115deg,#f8deaa,#dca755)!important;color:#241526!important;border:1px solid #ffdfa2}
+      #offers:has(.royal-heading) option{color:#fff;background:#251823}
       #shop #grocery{display:block;width:100%;margin:12px 0;background:#91edbd;color:#112c24}
       .market-head,.market-line,.market-total{display:flex;justify-content:space-between;align-items:center;gap:6px}
       .market-head{margin:8px 0 12px}.market-head strong{font-size:21px;color:#a8ffcb}
@@ -789,6 +793,21 @@
       #phone{position:relative;overflow:hidden;padding:15px 17px 13px;color:#fff;background:radial-gradient(ellipse at 115% -5%,#539786 0%,transparent 55%),linear-gradient(152deg,#254655,#162c43 40%,#101b2c 80%)}
       #phone .ph-bar,#phone .ph-dock,#phone .ph-line{display:flex;align-items:center;justify-content:space-between;gap:7px}
       #phone .ph-bar{font-size:12px;font-weight:650;padding:0 3px 12px 6px}
+      #phone #app-cases{position:absolute;left:63px;top:11px;display:flex;align-items:center;gap:4px;padding:3px 6px;color:#b1ffe8}
+      #phone #app-cases[hidden]{display:none}
+      #app-cases canvas{width:12px;height:24px}
+      #phone .case-tabs,#phone .case-icons{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:9px 0}
+      #phone .case-tabs button[aria-pressed=true],#phone #case-save{background:#a2f6d5;color:#092b31}
+      #phone .case-work{display:grid;grid-template-columns:49% 1fr;gap:14px;align-items:center}
+      #case-art{width:100%;touch-action:none;cursor:grab;filter:drop-shadow(0 6px 6px #0005)}
+      #phone .case-panel{display:grid;gap:7px;min-width:0;font-size:13px}
+      #phone .case-panel input,#phone .case-panel select{display:block;width:100%;min-width:0;padding:0;height:29px}
+      #phone .case-panel select,#case-text{background:#102334;color:white;border:1px solid #76949e;border-radius:7px}
+      #phone .case-icons{grid-template-columns:repeat(8,1fr)}
+      #phone .case-icons button{padding:5px 0;font-size:20px;min-width:0}
+      .case-line{display:flex;gap:5px;margin-bottom:9px}
+      #case-text{min-width:0;flex:1;padding:6px;user-select:text}
+      #phone #case-save{margin-right:5px}
       #phone .ph-bar:after{content:'';position:absolute;left:calc(50% - 33px);width:66px;height:17px;border-radius:12px;background:#0b1821;top:17px}
       #phone .ph-bar button{padding:3px 8px;background:#0d263b80;color:white;font-size:12px}
       #phone .ph-city{overflow:hidden;padding:14px 15px;position:relative;background:linear-gradient(112deg,#18394d 2%,#336276bb 35%,transparent 87%),radial-gradient(circle at 79% 59%,#ffedb9 0 12%,transparent 12.4%),linear-gradient(#628baf,#eca279 76%);border-radius:18px;isolation:isolate;min-height:116px;box-shadow:inset 0 1px 0 #ffffff35}
@@ -1407,9 +1426,18 @@
         <section id="home-activity" hidden></section>
         <section id="lift-panel" hidden></section>
         <section id="guide">
+          <details id="vip-settings" style="margin:15px 0;padding:12px;background:linear-gradient(115deg,#231944,#102739);border:1px solid #d5ab56;border-radius:12px">
+            <summary style="cursor:pointer;color:#ffda78;font-weight:bold">◆ VIP-tila · Infinity ja VIP-ajoneuvot</summary>
+            <p>Saat Kultalasta ilmaisen, täysin kalustetun VIP-kartanon. Avaa K ja valitse VIP-kartano. Kaikki VIP-ajoneuvot, Infinity-puku ja viitat ovat käytössäsi. Voit pitää myös testitilan päällä. Yhdistelmä saa oman tallennuksen nykyisen pelin kopiosta. Edistyminen tallentuu erikseen. Tilan vaihto lataa pelin uudelleen.</p>
+            <form id="vip-form" autocomplete="off">
+              <input id="vip-code" type="password" maxlength="64" placeholder="VIP-koodi" aria-label="VIP-koodi" style="max-width:100%;margin-bottom:8px" autocomplete="off">
+              <button id="vip-switch" type="submit">Avaa VIP-tila</button>
+              <div id="vip-note" role="status" style="color:#ffda78"></div>
+            </form>
+          </details>
           <details id="test-settings" style="margin:15px 0;padding:12px;background:#0b1c29;border-radius:12px">
             <summary style="cursor:pointer;color:var(--mint);font-weight:bold">Testaustila · ∞ €</summary>
-            <p>Rajaton raha ja oma tallennus. Ensimmäinen testi alkaa tavallisen pelisi kopiosta. Tilan vaihto lataa pelin uudelleen.</p>
+            <p>Rajaton raha ja oma tallennus. Toimii myös VIP-tilan kanssa. Yhdistelmällä on oma tallennus. Tilan vaihto lataa pelin uudelleen.</p>
             <form id="test-form" autocomplete="off">
               <input id="test-code" type="password" maxlength="64" placeholder="Salainen koodi" aria-label="Testitilan koodi" style="max-width:100%;margin-bottom:8px" autocomplete="off">
               <button id="test-switch" type="submit">Avaa testaustila</button>
@@ -1473,7 +1501,7 @@
             <div><kbd>F</kbd></div>
             <span>Mene sisään tai ulos · mintunvihreä piste</span>
             <div><kbd>Hiiri</kbd></div>
-            <span>Vedä kääntääksesi kameraa, rullaa zoomataksesi</span>
+            <span>Vasen klikkaus lyö · Vedä kameraa · Rullaa zoomataksesi</span>
             <div><kbd>M</kbd><kbd>H</kbd></div>
             <span>Matkusta · Piilota pelinäyttö</span>
             <div><kbd>Esc</kbd></div>

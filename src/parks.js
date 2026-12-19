@@ -1262,8 +1262,12 @@ function plantParks() {
       r = model.radius * scale;
     const o = mesh(model.geometry, id < 10 ? granite : material, level, true);
     o.name = model.name;
-    o.position.set(x, height(x, y), -y);
-    o.rotation.y = angle;
+    // Seat the lowest contact points on the local slope.
+    const bounds=model.geometry.boundingBox;
+    const dx=(height(x+.5,y)-height(x-.5,y)),dy=height(x,y+.5)-height(x,y-.5);
+    o.quaternion.setFromAxisAngle(V(0,1,0),angle);
+    o.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(V(0,1,0),V(-dx,1,dy).normalize()));
+    o.position.set(x,height(x,y)-max(0,bounds.min.y)*scale-.012,-y);
     o.scale.setScalar(scale);
     const item = { id, x, y, r, o };
     items.push(item);

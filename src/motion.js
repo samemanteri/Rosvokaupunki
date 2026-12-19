@@ -14,30 +14,37 @@ function stopMotion() {
   Object.assign(player, { vy: 0, jumpY: 0, vx: 0, vyPlanar: 0, robbing: null, speed: 0 });
 }
 function intersectsCar(c, x, y, extra = 0.34) {
+  if(c.alt>3)return false;
   let dx = x - c.x,
     dy = y - c.y;
   return (
-    abs(dx * cos(c.heading) - dy * sin(c.heading)) < (c.kind === 'bike' ? 0.38 : 0.96) + extra &&
-    abs(dx * sin(c.heading) + dy * cos(c.heading)) < (c.kind === 'bike' ? 1.09 : 2.21) + extra
+    abs(dx * cos(c.heading) - dy * sin(c.heading)) < (c.craft?c.model.w:c.model?.halfWidth??(c.kind === 'bike' ? 0.38 : 0.96)) + extra &&
+    abs(dx * sin(c.heading) + dy * cos(c.heading)) < (c.craft?c.model.l:c.model?.halfLength??(c.kind === 'bike' ? 1.09 : 2.21)) + extra
   );
 }
 function footBlocked(x, y) {
   return room ? roomBlocked(x, y) : blocked(x, y) || cars.some((c) => intersectsCar(c, x, y, 0.26));
 }
-function hull(x, y, a, bike = false) {
+function hull(x, y, a, bike = false,model=null) {
+  if(model?.wheels){
+    const r=model.halfWidth,d=model.halfLength-r*.75;
+    return [-d,0,d].some(k=>blocked(x+k*sin(a),y+k*cos(a),r));
+  }
   for (let d of bike ? [-0.74, 0, 0.74] : [-1.34, 0, 1.34])
     if (blocked(x + d * sin(a), y + d * cos(a), bike ? 0.415 : 1.04)) return true;
   return false;
 }
 function nearCar() {
   const called = cars.find((c) => c.owned && c.preferred && dist(c, player) < 4.4);
+  const patrol=cars.find(c=>c.ctrl==='cop'&&abs(c.speed)<10&&clearReach(c,3.2));
+  if(patrol&&(!called||dist(patrol,player)<dist(called,player)))return patrol;
   if (called) return called;
   return cars
     .filter((c) => c.ctrl !== 'cop' && dist(c, player) < 4.4 && abs(c.speed) < 10)
     .sort((a, b) => dist(a, player) - dist(b, player))[0];
 }
 function lockedCar(c){
-  return c.kind==='car' && c.ctrl==='parked' && !c.owned && !c.brokenDoor;
+  return !c.policeCar && c.kind==='car' && c.ctrl==='parked' && !c.owned && !c.brokenDoor;
 }
 function breakGameDoor(c,side,seconds=12){
   c.brokenDoor=side;
@@ -83,6 +90,7 @@ function enterExitCar() {
   if (room || player.jumpY > 0.01 || player.robbing) return;
   let c = player.inCar;
   if (c) {
+    if(c.alt>0)return toast('Laskeudu ensin · Shift');
     if (abs(c.speed) > 2.6) return toast('Pysäytä ajoneuvo ensin');
     for (let s of [-1, 1, -1.45, 1.45])
       for (let t of [0, 1, -1, 2, -2]) {
@@ -93,7 +101,10 @@ function enterExitCar() {
         c.speed = 0;
         c.steer = c.roll = 0;
         stopSkid(c);
+        c.pilot=null;
+        c.beacons=c.siren=false;
         c.ctrl = 'parked';
+        if(c.rideId)c.preferred=true;
         player.inCar = null;
         player.group.visible = true;
         player.x = x;
@@ -107,7 +118,12 @@ function enterExitCar() {
   c = nearCar();
   if (!c) return toast('Siirry lähemmäs ajoneuvoa');
   stopMotion();
-  if(lockedCar(c)){
+  if(c.ctrl==='cop'){
+    c.ctrl='player';c.chasing=c.retiring=false;c.beat=null;c.wait=0;
+    c.siren=c.beacons=false;
+    wanted(2);
+    toast('Poliisiauto varastettu · 1 vilkut · 2 sireeni');
+  }else if(lockedCar(c)){
     const side=(player.x-c.x)*cos(c.heading)-(player.y-c.y)*sin(c.heading);
     breakGameDoor(c,side>0?1:-1);
     tone(116,.3,.22,'square');
@@ -117,7 +133,9 @@ function enterExitCar() {
   }else if (c.ctrl === 'ai') wanted();
   stopSkid(c);
   player.inCar = c;
+  selectOwned(c);
   for (const other of cars) other.preferred = false;
+  c.pilot=null;
   c.ctrl = 'player';
   player.group.visible = false;
   cam.yaw = player.heading = c.heading;
@@ -133,34 +151,62 @@ function wanted(levels = 1) {
   lastSeen = clock;
   syncCops();
 }
+function patrolHidden(pt){
+  const origin=room?exitSpot:player;
+  const dx=pt.x-origin.x,dy=pt.y-origin.y;
+  if(hypot(dx,dy)<60||lakeDepth(pt.x,pt.y)>.12)return false;
+  if(room)return true;
+  const front=dx*sin(cam.yaw)+dy*cos(cam.yaw);
+  if(front< -15)return true;
+  for(let t=.15;t<.9;t+=.08){
+    const x=origin.x+dx*t,y=origin.y+dy*t;
+    if(nearby(x,y).some(b=>b.levels&&inside(b.g,x,y)))return true;
+  }
+  return false;
+}
+function retirePatrol(list){
+  for(let i=list.length-1;i>=0;i--){
+    const o=list[i];
+    if(!o.retiring)continue;
+    const d=dist(o,player);
+    if(d>165||(d>65&&patrolHidden(o))){
+      list.splice(i,1);disposeGroup(o.g);continue;
+    }
+  }
+}
 function syncCops() {
   for (let [list, k, count] of [
     [cars, 'ctrl', min(player.wanted, 3)],
     [peds, 'type', min(player.wanted, 3)],
   ]) {
     const current = list.filter((o) => o[k] === 'cop');
-    while (current.length > count) {
-      const o = current.pop();
-      list.splice(list.indexOf(o), 1);
-      o.g.removeFromParent ? o.g.removeFromParent() : level.remove(o.g);
-      disposeGroup(o.g);
-    }
+    const focus=room?exitSpot:player;
+    current.sort((a,b)=>dist(a,focus)-dist(b,focus));
+    current.forEach((o,i)=>{
+      const chasing=i<count;
+      if(o.beat&&o.chasing&&!chasing){
+        const r=roads.reduce((best,r)=>r.w>4.8&&r.type!=='pedestrian'&&dist(o,r)<dist(o,best)?r:best,o.beat);
+        o.beat=r;o.next=r.b;o.prev=r.a;o.detourUntil=0;
+      }
+      o.chasing=chasing;o.retiring=!chasing&&!o.beat;
+    });
+    current.length=min(count,current.length);
     if (current.length < count) {
       for (const r of roads) {
         const d = dist(r, room ? exitSpot : player);
         if (list === peds) {
           // Sidewalks stay available even when all nearby road centres have cars.
-          if (d < 48 || d > 105) continue;
+          if (d < 55 || d > 155) continue;
           for (const side of [-1, 1]) {
             const offset = side * (r.w / 2 + 0.9);
             const pt = { x: r.x + offset * cos(r.angle), y: r.y - offset * sin(r.angle) };
             if (
-              blocked(pt.x, pt.y, 0.42) ||
+              !patrolHidden(pt)||blocked(pt.x, pt.y, 0.42) ||
               cars.some((c) => intersectsCar(c, pt.x, pt.y, 0.55)) ||
               peds.some((p) => dist(p, pt) < 3)
             )
               continue;
-            current.push(spawnPed(pt.x, pt.y, true));
+            current.push(Object.assign(spawnPed(pt.x, pt.y, true),{chasing:true}));
             break;
           }
           if (current.length >= count) break;
@@ -168,13 +214,13 @@ function syncCops() {
         }
         if (
           d < 43 ||
-          d > 95 ||
+          d > 155 || !patrolHidden(r) ||
           hull(r.x, r.y, r.angle) ||
           cars.some((c) => dist(c, r) < 6) ||
           peds.some((p) => dist(p, r) < 3)
         )
           continue;
-        current.push(vehicle(r.x, r.y, r.angle, 'cop', 0xe8ecf1));
+        current.push(Object.assign(vehicle(r.x, r.y, r.angle, 'cop', 0xe8ecf1),{chasing:true}));
         if (current.length >= count) break;
       }
     }
@@ -236,15 +282,21 @@ function startRob() {
   player.robbing = { b, t: 0, ...job };
   player.vx = player.vyPlanar = 0;
 }
+function infinityMove(){
+  return book.look?.worn?.outfit==='infinity'?1.5:1;
+}
 function updatePlayerFoot(dt) {
   const f = autoWalk ? 1 : driveAxis(),
     s = sideAxis(),
     len = hypot(f, s) || 1;
   const running = toggleRun || keys.ShiftLeft || keys.ShiftRight;
   let speed = poolDepth(player.x, player.y) > 0.2 ? 1.87 : room ? 2.45 : running ? 5.8 : 1.75;
-  if (!room)
+  const water=poolDepth(player.x,player.y);
+  if(!room&&water>0)speed=mix(running?5.8:1.75,running?2.16:1.36,min(1,water/.75));
+  if (!room&&!water)
     speed *= running ? (book.market.boost.juoksu > 0 ? 1.15 : 1) : book.market.boost.askel > 0 ? 1.2 : 1;
   if (onStairs()) speed = 1.46;
+  speed *= infinityMove();
   if (player.robbing) {
     const a = player.robbing;
     a.t += dt;
@@ -277,7 +329,7 @@ function updatePlayerFoot(dt) {
     uy = (cos(cam.yaw) * f - sin(cam.yaw) * s) / len;
   const slope = room ? 0 : floorY(player.x + ux, player.y + uy) - floorY(player.x, player.y);
   speed *= clamp(1 - slope * 1.35, 0.67, 1.1);
-  const factor = damp(player.jumpY ? 4 : 14, dt);
+  const factor = damp(player.jumpY ? 4 : water>.55 ? 3.2 : 14, dt);
   player.vx = mix(player.vx, ux * speed, factor);
   player.vyPlanar = mix(player.vyPlanar, uy * speed, factor);
   if (f || s) player.heading = turn(player.heading, atan2(ux, uy), damp(15, dt));
@@ -291,8 +343,8 @@ function updatePlayerFoot(dt) {
   else player.vyPlanar = 0;
   if (room?.plan) homeStep();
   player.speed = hypot(player.x - x, player.y - y) / dt;
-  if (jumpRequest > 0 && !player.jumpY && !onStairs() && room?.civic !== 'pool') {
-    player.vy = room ? 3.5 : 4.65 * (book.market.boost.hyppy > 0 ? 1.1 : 1);
+  if (jumpRequest > 0 && !player.jumpY && !onStairs() && water<.45 && room?.civic !== 'pool') {
+    player.vy = Math.sqrt(infinityMove()) * (room ? 3.5 : 4.65 * (book.market.boost.hyppy > 0 ? 1.1 : 1));
     jumpRequest = 0;
   }
   jumpRequest = max(0, jumpRequest - dt);
@@ -302,28 +354,65 @@ function updatePlayerFoot(dt) {
     if (!player.jumpY) player.vy = 0;
   }
 }
+// Stock top speed on level pavement, in km/h.
+function carMaxKmh(m) {
+  if(m?.bodyNo!=null)return m.kmh;
+  if(m?.infinity)return 500;
+  if(m?.hakker)return 390;
+  if(m?.special===0)return 225;
+  if(m?.special===3)return 240;
+  if(m?.id==='north-loiste')return 255;
+  if(m?.family===0)return 185+8*m.tier;
+  return Math.round(155*(m?.power??1));
+}
+function pushCar(c,target,path,v,dt){
+  if(c.kind!=='car'||target.kind!=='car'||target.craft||keys.Space||abs(v)<.005)return 0;
+  const dx=target.x-c.x,dy=target.y-c.y,sign=Math.sign(v);
+  const ux=sin(path)*sign,uy=cos(path)*sign;
+  if(dx*ux+dy*uy<.35*hypot(dx,dy))return 0;
+  const cap=c.lowRange?6:c.model?.offroad?4.6:3.3;
+  const speed=min(abs(v),cap),travel=speed*dt;
+  const x=target.x+ux*travel,y=target.y+uy*travel,a=target.heading;
+  if(hull(x,y,a)||lakeDepth(x,y)>.7)return 0;
+  for(const d of [-1.28,0,1.28]){
+    const px=x+d*sin(a),py=y+d*cos(a);
+    if(cars.some(o=>o!==target&&o!==c&&intersectsCar(o,px,py,.94))||
+       peds.some(p=>hypot(px-p.x,py-p.y)<1.17))return 0;
+  }
+  target.x=x;target.y=y;target.speed=0;target.wait=.7;
+  stopSkid(target);
+  return sign*speed;
+}
 function drive(c, dt) {
+  const scale=infinityMove();
+  if(abs(c.speed)*dt>.95){
+    drive(c,dt/2);drive(c,dt/2);return;
+  }
   const bike = c.kind === 'bike';
   let throttle = driveAxis(),
     steer = sideAxis(),
     brake = keys.Space,
-    v = c.speed;
+    v = c.speed/scale;
   const opposing = throttle * v < 0;
-  const boost = hasPart(c, 'engine') ? 1.2 : 1,
-    braking = hasPart(c, 'brake') ? 1.3 : 1;
-  const power = throttle * v < 0 ? 14 * braking : throttle < 0 ? 4.7 : (bike ? 11.2 : 8.1) * boost;
+  const low=c.model?.offroad&&c.lowRange;
+  const boost = (hasPart(c, 'engine') ? 1.2 : 1)*(low?1.36:1),
+    braking = (hasPart(c, 'brake') ? 1.3 : 1)*(c.model?.brakes??1);
+  const power = throttle * v < 0 ? 14 * braking : throttle < 0 ? 4.7 : (bike ? 11.2 : 10.6) * boost * (c.model?.power??1);
   const slope = height(c.x + sin(c.heading), c.y + cos(c.heading)) - height(c.x, c.y);
-  v += (power * throttle - 0.011 * v * abs(v) - slope * (abs(v) > 0.4 ? 6 : 0)) * dt;
+  const top=low?32/3.6:c.model?.infinityBike||c.model?.wheels ? c.model.kmh/3.6 : (bike?36:carMaxKmh(c.model)/3.6)*(c.model?.hakker||c.model?.infinity?1:boost);
+  const drag=(bike&&!c.model?.infinityBike&&!c.model?.wheels||v<0) ? .011 : ((bike?11.2:10.6)*boost*(c.model?.power??1)-.32)*.92/(top*top);
+  v += (power * throttle - drag * v * abs(v) - slope * (abs(v) > 0.4 ? (low?1.8:6) : 0)) * dt;
   v = Math.sign(v) * max(0, abs(v) - dt * (brake ? 20 * braking : throttle ? 0.32 : 1.4));
-  v = clamp(v, bike ? -3.5 : -8, (bike ? 36 : 30) * boost);
-  if (limiter && v > limitKmh / 3.6) v = max(limitKmh / 3.6, v - 13 * dt);
-  c.steer = mix(c.steer, (steer * (bike ? 0.46 : 0.57)) / (1 + (bike ? 0.125 : 0.075) * abs(v)), damp(8, dt));
+  v = scale*clamp(v, bike ? -3.5 : -8, top);
+  v*=Math.exp(-lakeDepth(c.x,c.y)*dt*2.7);
+  if (limiter && v > limitKmh / 3.6) v = max(limitKmh / 3.6, c.speed - 13 * dt);
+  c.steer = mix(c.steer, (steer * (c.model?.turning??1) * (bike ? 0.46 : 0.57)) / (1 + (bike ? 0.125 : 0.075) * abs(v)), damp(8, dt));
   const rate = traction(c, v, (v * Math.tan(c.steer)) / (bike ? 1.48 : 2.69), steer, brake, opposing, dt);
   v *= Math.exp(-abs(c.slip) * (v > 0 && c.drift && driftTuned(c) ? 0.30 : 0.56) * dt);
   let a = c.heading + rate * dt;
   c.roll = mix(
     c.roll,
-    bike ? -clamp(atan2(rate * v, 12), -0.47, 0.47) : clamp(rate * v * 0.005, -0.07, 0.07),
+    bike&&!c.model?.wheels ? -clamp(atan2(rate * v, 12), -0.47, 0.47) : clamp(rate * v * 0.005, -0.07, 0.07),
     damp(5, dt),
   );
   const path = a + c.slip;
@@ -334,15 +423,17 @@ function drive(c, dt) {
       o !== c &&
       hypot(o.x - x, o.y - y) < 4.9 &&
       (bike ? [-0.74, 0, 0.74] : [-1.28, 0, 1.28]).some((k) =>
-        intersectsCar(o, x + k * sin(a), y + k * cos(a), bike ? 0.39 : 0.91),
+        intersectsCar(o, x + k * sin(a), y + k * cos(a), c.model?.halfWidth??(bike ? 0.39 : 0.91)),
       ),
   );
-  let impact = hull(x, y, a, bike);
+  const shoreHit=lakeDepth(x,y)>.82&&lakeDepth(x,y)>lakeDepth(c.x,c.y);
+  if(shoreHit){c.speed=0;stopSkid(c);return;}
+  let impact = hull(x, y, a, bike,c.model);
   const tipped = !hit && impact && abs(v) >= 5 && knockStreetlight(x, y, a, v, bike);
   if (tipped) {
     impactSound(c, abs(v) * 0.52);
     v *= bike ? 0.33 : 0.63;
-    impact = hull(x, y, a, bike);
+    impact = hull(x, y, a, bike,c.model);
     if (book.work?.type === 5) stopWork('Tarkkuusajo päättyi törmäykseen');
     else toast('Valotolppa kaatui', 1350);
   }
@@ -360,7 +451,14 @@ function drive(c, dt) {
         )
       : abs(v);
     impactSound(c, impactSpeed);
-    if (hit) hit.wait = 0.7;
+    if(hit){
+      hit.wait=.7;
+      const pushed=!impact&&pushCar(c,hit,path,v,dt);
+      if(pushed){
+        c.x+=sin(path)*pushed*dt;c.y+=cos(path)*pushed*dt;
+        c.speed=pushed;
+      }
+    }
   } else {
     c.speed = v;
     c.heading = a;
@@ -381,12 +479,61 @@ function drive(c, dt) {
       break;
     }
 }
+function toggleHakker(c){
+ if(c.pilot){c.pilot=null;c.speed=0;return toast('Automaattikuski pois')}
+ if(abs(c.speed)>16)return toast('Hidasta alle 58 km/h');
+ let best=Infinity,route;
+ for(const r of roads){
+   if(r.type==='pedestrian'||r.len<1)continue;
+   const d=segment(c.x,c.y,r.a,r.b);
+   if(d>14)continue;
+   for(const [prev,next] of [[r.a,r.b],[r.b,r.a]]){
+     const dx=next[0]-c.x,dy=next[1]-c.y;
+     const score=d+5*(1-cos(atan2(dx,dy)-c.heading))+(hypot(dx,dy)<3?5:0);
+     if(score<best){best=score;route={prev,next}}
+   }
+ }
+ if(!route)return toast('Aja ensin kadulle');
+ c.pilot=route;stopSkid(c);toast('Automaattikuski · WASD tai jarru ottaa ohjat');
+}
+function chauffeur(c,dt){
+ const p=c.pilot;
+ let [x,y]=p.next;
+ if(hypot(x-c.x,y-c.y)<3.2){
+   const goal=guide?.target;
+   const opts=(edges.get(p.next.join())||[]).filter(n=>n.join()!==p.prev.join()&&max(abs(n[0]),abs(n[1]))<496);
+   const score=n=>cos(atan2(n[0]-x,n[1]-y)-c.heading)+(goal?1.5*cos(atan2(n[0]-x,n[1]-y)-atan2(goal.x-x,goal.y-y)):0);
+   if(!opts.length){c.speed=0;c.pilot=null;toast('Tie päättyy · Ota ohjat');return}
+   p.prev=p.next;p.next=opts.sort((a,b)=>score(b)-score(a))[0];
+   [x,y]=p.next;
+ }
+ const heading=atan2(x-c.x,y-c.y),delta=atan2(sin(heading-c.heading),cos(heading-c.heading));
+ const a=turn(c.heading,heading,damp(4,dt));
+ const goal=guide?.target;
+ if(goal&&dist(c,goal)<7){c.speed=0;c.pilot=null;toast('Kohde lähellä');return}
+ let target=min(limitKmh/3.6,infinityMove()*min(14,hypot(x-c.x,y-c.y)*.65+3,14/(1+abs(delta)*4)));
+ for(let d=.4;d<4+max(0,c.speed)*.9;d+=.8){
+   const u=c.x+sin(a)*d,v=c.y+cos(a)*d;
+   if(hull(u,v,a)||lakeDepth(u,v)>.1||cars.some(o=>o!==c&&!(o.alt>3)&&hypot(o.x-u,o.y-v)<4.5)||
+      peds.some(o=>hypot(o.x-u,o.y-v)<2.8)){
+     target=min(target,max(0,(d-1.6)*1.25));break;
+   }
+ }
+ c.speed=clamp(target,max(0,c.speed-13*dt),max(0,c.speed)+4*dt*infinityMove());
+ c.steer=clamp(delta,-.5,.5);
+ if(c.speed<.05&&target===0){c.speed=0;return}
+ const u=c.x+sin(a)*c.speed*dt,v=c.y+cos(a)*c.speed*dt;
+ if(hull(u,v,a)||cars.some(o=>o!==c&&!(o.alt>3)&&hypot(o.x-u,o.y-v)<4.45)||peds.some(o=>hypot(o.x-u,o.y-v)<2.65)){
+   c.speed=0;return;
+ }
+ Object.assign(c,{x:u,y:v,heading:a});Object.assign(player,{x:u,y:v,heading:a});
+}
 function autoStep(c, dt) {
   if (c.wait > 0) {
     c.wait -= dt;
     return;
   }
-  const cop = c.ctrl === 'cop';
+  const cop = c.ctrl === 'cop' && (c.chasing||c.retiring);
   if (!cop) {
     let n = c.next;
     if (!n) return;
@@ -400,8 +547,10 @@ function autoStep(c, dt) {
   }
   const tx = cop ? player.x : c.next[0],
     ty = cop ? player.y : c.next[1];
-  let a = turn(c.heading, atan2(tx - c.x, ty - c.y), damp(6, dt));
-  let speed = cop ? 11 + player.wanted : c.baseSpeed;
+  const course=atan2(tx-c.x,ty-c.y)+(c.retiring?PI:0);
+  let a = turn(c.heading,course,damp(cop?3:6,dt));
+  let speed = cop ? (c.retiring?8:11+player.wanted) : c.baseSpeed;
+  if(cop&&cos(course-a)<.7)speed=2;
   const u = c.x + sin(a) * 3.4,
     v = c.y + cos(a) * 3.4;
   if (
@@ -419,6 +568,7 @@ function autoStep(c, dt) {
     cars.some((o) => o !== c && hypot(nx - o.x, ny - o.y) < 4.45)
   ) {
     c.speed = 0;
+    if(cop&&!hull(c.x,c.y,a))c.heading=a;
     if (!cop && c.prev) {
       c.wait = 0.35;
       let old = c.next;
@@ -467,18 +617,32 @@ function walkPed(p, dt) {
     p.heading = turn(p.heading, atan2(player.x - p.x, player.y - p.y), damp(7, dt));
     return;
   }
-  if (p.flee > 0) p.flee = max(0, p.flee - dt);
-  else if (cop) p.heading = turn(p.heading, atan2(player.x - p.x, player.y - p.y), damp(7, dt));
+  const strolling=cop&&p.beat&&!p.chasing;
+  if(strolling){
+    if(p.wait>0){p.wait-=dt;p.speed=0;return}
+    const r=p.beat,length=min(32,r.len*.42);
+    const dx=r.x+p.offset*cos(r.angle)+p.along*length*sin(r.angle)-p.x;
+    const dy=r.y-p.offset*sin(r.angle)+p.along*length*cos(r.angle)-p.y;
+    if(hypot(dx,dy)<.8){p.along*=-1;p.wait=1.2;p.speed=0;return}
+    const goal=atan2(dx,dy);
+    p.heading=turn(p.heading,goal,damp(5,dt));
+    if(cos(goal-p.heading)<.7){p.speed=0;return}
+  }
+  else if (p.flee > 0) p.flee = max(0, p.flee - dt);
+  else if(cop&&p.detourUntil>clock)p.heading+=dt*3;
+  else if (cop) p.heading = turn(p.heading, atan2(player.x - p.x, player.y - p.y)+(p.retiring?PI:0), damp(7, dt));
   else if (pedDecision(p,dt)) return;
-  let speed = cop ? 4.25 : p.flee > 0 ? 4.6 : p.mind.pace;
+  let speed = strolling?1.46:cop ? 4.25 : p.flee > 0 ? 4.6 : p.mind.pace;
   const x = p.x + sin(p.heading) * speed * dt,
     y = p.y + cos(p.heading) * speed * dt;
   if (
-    blocked(x, y, 0.27) ||
+    lakeDepth(x,y)>.14 || blocked(x, y, 0.27) ||
     cars.some((c) => intersectsCar(c, x, y, 0.43)) ||
     hypot(player.x - x, player.y - y) < 0.7
   ) {
-    p.heading += 1.2;
+    if(strolling){p.along*=-1;p.wait=.45}
+    else if(cop)p.detourUntil=clock+.55;
+    else p.heading+=1.2;
     p.speed = 0;
   } else {
     p.x = x;
@@ -489,8 +653,8 @@ function walkPed(p, dt) {
 function updateWanted(dt) {
   if (!player.wanted) return;
   let nearest = Infinity;
-  for (let p of peds) if (p.type === 'cop' && p.down <= 0) nearest = min(nearest, dist(p, player));
-  for (let c of cars) if (c.ctrl === 'cop') nearest = min(nearest, dist(c, player) - 1.4);
+  for (let p of peds) if (p.type === 'cop' && p.chasing && p.down <= 0) nearest = min(nearest, dist(p, player));
+  for (let c of cars) if (c.ctrl === 'cop'&&c.chasing) nearest = min(nearest, dist(c, player) - 1.4);
   if (nearest < 32) lastSeen = clock;
   alertTime = nearest < 1.8 && abs(player.inCar?.speed || 0) < 2 ? alertTime + dt : 0;
   if (alertTime > 1.3) {
@@ -502,14 +666,46 @@ function updateWanted(dt) {
     saveGame();
   }
 }
+function canStrike(){
+  return ready&&!paused&&!room&&!player.inCar&&!player.robbing&&!finder.open&&!tour.site&&
+    !player.jumpY&&poolDepth(player.x,player.y)<.2&&clock-(player.strikeAt??-1)>.48;
+}
+function strikeStep(){
+  if(!player.strikePending)return;
+  if(room||player.inCar||player.robbing||finder.open||tour.site||player.jumpY){
+    player.strikePending=false;return;
+  }
+  if(clock-player.strikeAt<.15)return;
+  player.strikePending=false;
+  const hit=peds.filter(p=>{
+    if(p.down||!clearReach(p,1.42))return false;
+    const dx=p.x-player.x,dy=p.y-player.y;
+    if(dx*sin(player.heading)+dy*cos(player.heading)<.64*hypot(dx,dy))return false;
+    return !cars.some(c=>intersectsCar(c,player.x+dx*.5,player.y+dy*.5,.04));
+  }).sort((a,b)=>dist(a,player)-dist(b,player))[0];
+  if(!hit)return;
+  hit.down=.85;
+  if(hit.type==='ped'){
+    hit.flee=4;hit.heading=atan2(hit.x-player.x,hit.y-player.y);
+  }
+  player.punchHits=((player.punchHits||0)+1)%7;
+  if(player.punchHits)toast('Osumat · '+player.punchHits+' / 7');
+  else {wanted(1);toast('7 / 7 · Etsintäkuulutus '+player.wanted+' / 5 ★')}
+}
 function step(dt) {
   clock += dt;
+  strikeStep();
   disputeStep(dt);
   if (!book.prefs.freeze) book.prefs.hour = (book.prefs.hour + dt / 120) % 24;
   const px = player.x,
     py = player.y;
-  if (player.inCar) drive(player.inCar, dt);
+  if(room?.rampRide){driveRamp(dt);return}
+  if(player.inCar?.pilot&&(driveAxis()||sideAxis()||keys.Space))player.inCar.pilot=null;
+  if(player.inCar?.pilot)chauffeur(player.inCar,dt);
+  else if(player.inCar?.craft)pilotCraft(player.inCar,dt);
+  else if (player.inCar) drive(player.inCar, dt);
   else updatePlayerFoot(dt);
+  if(room?.garage&&room.bay.deed.dig===3&&stepRamp(dt))return;
   trackStep(dt, hypot(player.x - px, player.y - py));
   if (room) {
     if (room.civic) civicStep(dt);
@@ -518,6 +714,7 @@ function step(dt) {
   for(const c of cars)if(c.flashers)tickAlarm(c);
   for (let c of cars) if (c.ctrl === 'ai' || c.ctrl === 'cop') autoStep(c, dt);
   for (let p of peds) walkPed(p, dt);
+  retirePatrol(cars);retirePatrol(peds);
   updateWanted(dt);
   if (room) return;
   dispatch(dt);
@@ -525,27 +722,31 @@ function step(dt) {
 }
 function updateCamera(dt) {
   if (player.inCar) cam.yaw = turn(cam.yaw, player.heading + cam.orbit, damp(7, dt));
-  const d = room ? min(cam.dist, 3.8) : cam.dist + (player.inCar ? 2 : 0);
+  const craft=player.inCar?.craft?player.inCar:null;
+  const balcony=onBalcony();
+  const d = room?.rampRide?5.4:balcony && viewMode()===1 ? cam.dist*1.65 : craft?cam.dist+craft.model.l*1.6:room && !room.bunker && !balcony ? min(cam.dist, 3.8) : cam.dist + (player.inCar ? 2 : 0);
   let look = V(
     player.x,
-    (room && !room.plan ? 0 : floorY(player.x, player.y)) +
+    (room && !room.plan && !room.bunker ? 0 : floorY(player.x, player.y)) +
       (room?.civic ? 1.3 : player.inCar ? 1.18 : 1.17) +
-      player.jumpY * 0.62,
+      player.jumpY * 0.62 + (!room&&!player.inCar?lakeDepth(player.x,player.y)*.25:0),
     -player.y,
   );
+  if(craft)look.y+=craft.alt+craft.model.eye*.42-.5;
   const mode = viewMode();
   const viewYaw = mode === 1 ? player.heading + PI + (player.inCar ? cam.orbit : 0) : cam.yaw;
-  const pitch = room ? max(room.civic ? 0.31 : 0.41, cam.pitch) : cam.pitch,
+  const pitch = room?.rampRide?(room.rampRide.out?.09:.31):room && !balcony ? max(room.civic ? 0.31 : 0.41, cam.pitch) : cam.pitch,
     v = V(-sin(viewYaw) * cos(pitch), sin(pitch), cos(viewYaw) * cos(pitch));
   let reach = d;
   for (let i = 0.18; i <= d; i += 0.14) {
     let x = look.x + v.x * i,
       y = -look.z - v.z * i;
     const z = look.y + v.y * i;
+    if(room?.bunker&&y< -24&&z>rampHeight(y)+3.6){reach=max(.16,i-.22);break}
     if (
       room?.plan
         ? homeCameraHit(layoutNow(), x, y, z)
-        : (room ? roomBlockedCamera(x, y) : blocked(x, y, 0.46)) || floorY(x, y) + 0.32 > z
+        : (room ? roomBlockedCamera(x, y) : craft?.alt>3?airGround(x,y)>z:blocked(x, y, 0.46)) || floorY(x, y) + 0.32 > z
     ) {
       reach = max(0.16, i - 0.22);
       break;
@@ -553,9 +754,10 @@ function updateCamera(dt) {
   }
   cam.reach = min(reach, mix(cam.reach ?? reach, reach, damp(9, dt)));
   camera.position.copy(look).addScaledVector(v, cam.reach);
-  if (room) camera.position.y = min(room.plan ? room.plan.floors * homeRise - 0.19 : 3.21, camera.position.y);
+  if (room && !balcony) camera.position.y = min(room.plan ? room.plan.floors * homeRise - 0.19 : room.bunker?7.6:3.21, camera.position.y);
+  if(balcony && mode===1)look.y-=min(3,cam.reach*.2);
   camera.lookAt(look);
-  player.group.visible = !player.inCar && cam.reach > 1.47;
+  player.group.visible = !player.inCar && cam.reach > (balcony?2:1.47);
   const ride = player.inCar;
   const bikeEyes = mode === 2 && ride?.kind === 'bike';
   const carEyes = mode === 2 && ride?.kind === 'car';
@@ -565,7 +767,11 @@ function updateCamera(dt) {
     camera.updateProjectionMatrix();
   }
   if (ride?.kind === 'bike') ride.helmet.visible = !bikeEyes;
-  if (bikeEyes) {
+  if(craft&&mode===2){
+    camera.position.set(0,craft.model.eye,craft.model.air?-2.06:craft.kind==='yacht'?-.65:-.16);
+    craft.body.localToWorld(camera.position);
+    camera.rotation.set(-.12,-craft.heading-cam.orbit,craft.roll*.5,'YXZ');
+  } else if (bikeEyes) {
     // Follow the seated rig, with reduced roll so the horizon stays readable.
     ride.helmet.getWorldPosition(camera.position);
     const tilt = finder.open ? finder.pitch - 0.025 : cam.eyePitch || 0;
@@ -579,7 +785,7 @@ function updateCamera(dt) {
       -ride.heading - cam.orbit,ride.body.rotation.z*.4,'YXZ');
   } else if (mode === 2) {
     player.group.visible = false;
-    camera.position.set(player.x, floorY(player.x,player.y) + player.jumpY + 1.62, -player.y);
+    camera.position.set(player.x, floorY(player.x,player.y) + player.jumpY + 1.62 - (room?0:lakeDepth(player.x,player.y)), -player.y);
     camera.rotation.set(-(finder.open ? finder.pitch : cam.eyePitch || 0), -cam.yaw, 0, 'YXZ');
   }
   sky.position.copy(camera.position);
@@ -587,5 +793,7 @@ function updateCamera(dt) {
   sun.position.copy(look).add(V(-54, 54, 33));
 }
 function roomBlockedCamera(x, y) {
+  if(room?.bunker&&y< -23.6)return rampBlocked(x,y,.19);
+  if(room?.bunker)return abs(x)>31.6||abs(y)>23.6;
   return abs(x) > 4.67 || abs(y) > 4.19;
 }

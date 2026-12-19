@@ -38,7 +38,7 @@ const activeStop = () => book.work?.points[book.work.index];
 const validStat = (v, limit = 1e9) => (Number.isFinite(v) && v >= 0 && v <= limit ? v : 0);
 const nickKey = (h) => [h.lat, h.lon, h.id].join('/');
 const homeNow = () =>
-  room && property.homes.find((h) => h.lat === world.lat && h.lon === world.lon && room.b.id === h.id);
+  room && !room.garage && !room.market && property.homes.find((h) => h.lat === world.lat && h.lon === world.lon && room.b.id === h.id);
 let book,
   stamp,
   stage,
@@ -63,6 +63,7 @@ function readBook(src = {}) {
   const towns = (k) => [...new Set(strings(k, presets.length).filter((v) => presets.some((m) => m.name === v)))];
   const clothes=clothingRack.filter(x=>Array.isArray(src.clothes)&&src.clothes.includes(x.id)).map(x=>x.id);
   book = {
+    season:readSeason(src.season),
     pets:readCompanions(src.pets),
     clothes,
     prefs,
@@ -381,13 +382,75 @@ function finishWork(w) {
   saveGame();
   toast(msg, 3400);
 }
+const cityGoals=[
+  ["Kävele 500 metriä",50,()=>book.walk/500],
+  ["Aja autolla 3 km",75,()=>book.car/3000],
+  ["Aja pyöräluokassa 1 km",100,()=>book.bike/1000],
+  ["Driftaa 100 metriä",125,()=>book.apps.drift/100],
+  ["Saavuta 150 km/h",150,()=>book.record/150],
+  ["Käy viidessä kaupungissa",175,()=>book.visits.length/5],
+  ["Kerää kolme kaupunkimerkkiä",50,()=>book.coins.length/3],
+  ["Tallenna kaksi karttasuosikkia",75,()=>book.favorites.length/2],
+  ["Ui ulkona 10 metriä",100,()=>book.season.swim/10],
+  ["Juokse 250 metriä",125,()=>book.season.run/250],
+  ["Suorita kolme työtä",150,()=>book.done/3],
+  ["Ansaitse palkkaa 500 €",175,()=>book.wages/500],
+  ["Kerää tippejä 50 €",50,()=>book.tips/50],
+  ["Saa lahjoja 30 €",75,()=>book.gifts/30],
+  ["Suorita kaksi työtä putkeen",100,()=>book.streak/2],
+  ["Kerää 600 kokemuspistettä",125,()=>book.xp/600],
+  ["Vastaa koulussa oikein kolmesti",150,()=>book.lessons/3],
+  ["Sovi yksi riita",175,()=>book.settled],
+  ["Tee poliisi-ilmoitus",50,()=>book.reports],
+  ["Saavuta 2 000 € saldo",75,()=>player.money/2000],
+  ["Osta koti",100,()=>property.homes.length],
+  ["Hanki tontti",125,()=>property.plots.length],
+  ["Rakenna kartano",150,()=>property.plots.some(d=>housePlans[d.model]?.villa)],
+  ["Rakenna jättihalli",175,()=>property.plots.some(d=>d.dig===3)],
+  ["Sijoita pihalle kolme esinettä",50,()=>property.plots.reduce((a,d)=>a+(d.yard?.length||0),0)/3],
+  ["Hanki lemmikki",75,()=>Object.keys(book.pets.names).length],
+  ["Kerää viisi vaatetta",100,()=>book.clothes.length/5],
+  ["Tallenna kaksi puhelinkuorta",125,()=>phoneCases.slots.filter(Boolean).length/2],
+  ["Omista kolme ajoneuvoa",150,()=>Object.keys(property.collection).length/3],
+  ["Tuunaa auto tallissa",175,()=>Object.keys(property.styles||{}).length],
+  ["Ota viisi valokuvaa",50,()=>book.photos/5],
+  ["Ota kaksi fanikuvaa",75,()=>book.fanPhotos/2],
+  ["Pidä striimi",100,()=>book.streams],
+  ["Kerää 20 katsojaa",125,()=>book.peakViewers/20],
+  ["Tee ennätys kolmessa minipelissä",150,()=>Object.values(book.arcade).filter(v=>v>0).length/3],
+  ["Lennä 1 km",175,()=>book.season.air/1000],
+  ["Veneile 500 metriä",50,()=>book.season.water/500],
+  ["Aja mönkijällä 300 metriä",75,()=>book.season.quad/300],
+  ["Aja poliisiautolla 200 metriä",100,()=>book.season.patrol/200],
+  ["Aja sateessa 400 metriä",125,()=>book.season.rain/400],
+];
+function readSeason(s){
+  const progress={};
+  for(const key of ['run','swim','air','water','quad','patrol','rain'])progress[key]=validStat(s?.[key]);
+  return {...progress,paid:cityGoals.map((_,i)=>s?.paid?.[i]===true),
+    pin:cityGoals[s?.pin]&&Number.isInteger(s.pin)?s.pin:-1,
+    stars:Array.isArray(s?.stars)?[...new Set(s.stars.filter(id=>typeof id==='string'&&id.length<60))].slice(0,500):[]};
+}
 function trackStep(dt, dx) {
+  if(!room&&dx>0&&dx<4){
+    const c=player.inCar,s=book.season;
+    if(!c){
+      if(poolDepth(player.x,player.y)>.75)s.swim+=dx;
+      else if(player.speed>4&&!player.jumpY)s.run+=dx;
+    }else{
+      if(c.craft&&c.model.air&&c.alt>1)s.air+=dx;
+      if(c.craft&&!c.model.air)s.water+=dx;
+      if(c.model?.wheels>=4&&c.kind==='bike'&&![6,7].includes(c.model.trail))s.quad+=dx;
+      if(c.policeCar)s.patrol+=dx;
+      if(!c.craft&&weatherNow()==='rain')s.rain+=dx;
+    }
+  }
   tickTube(dt);
   for (const key in book.market.boost)
     if (book.market.boost[key] > 0) book.market.boost[key] = max(0, book.market.boost[key] - dt);
   if (!room && dx < 2) {
     const k = player.inCar?.kind || 'walk';
-    book[k] += dx;
+    if(!player.inCar?.craft)book[k] += dx;
     if (player.inCar?.drift) book.apps.drift += dx;
     if (player.inCar) book.record = max(book.record, abs(player.inCar.speed) * 3.6);
   }

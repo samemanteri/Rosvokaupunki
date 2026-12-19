@@ -5,7 +5,7 @@ const modelsForSale = {
 };
 const housePrice = 650;
 const crowbarPrice = 75;
-let property = { homes: [], plots: [], driftKit: {}, vehicles: {}, wear: {}, crowbar: false };
+let property = { finishes:{},collection:{},activeRide:{}, homes: [], plots: [], driftKit: {}, vehicles: {}, wear: {}, crowbar: false };
 const validPaint = (p) => Number.isInteger(p) && p >= 0 && p <= 0xffffff;
 function restoreProperty(saved) {
   property = { homes: [], driftKit: {}, vehicles: {}, wear: {}, crowbar: saved?.crowbar === true };
@@ -27,6 +27,17 @@ function restoreProperty(saved) {
       property.driftKit[kind] = saved?.driftKit?.[kind] === true;
       property.wear[kind] = newRideCondition();
     }
+  }
+  restoreFleet(saved);
+  property.styles={};
+  for(const id of Object.keys(property.collection)){
+    const style=saved?.styles?.[id];
+    if(ownsModel(id,'car')&&style)property.styles[id]=cleanCarStyle(style);
+  }
+  property.streetParking={};
+  for(const [id,p] of Object.entries(saved?.streetParking||{})){
+    if(p&&ownsModel(id,p.kind)&&[p.x,p.y,p.lat,p.lon,p.heading].every(Number.isFinite)&&max(abs(p.x),abs(p.y))<=502)
+      property.streetParking[id]={x:p.x,y:p.y,lat:p.lat,lon:p.lon,heading:p.heading,kind:p.kind};
   }
   restorePlots(saved?.plots);
   for (const d of property.plots) if (!Object.hasOwn(property.vehicles,d.parked)) d.parked=null;
@@ -83,10 +94,50 @@ function buyHouse() {
   saveGame();
   showOffers('Talo ostettu · ' + room.name);
 }
-function ownedRide(kind, x, y, a, ctrl) {
-  const paint = property.vehicles[kind];
+function activeId(kind){
+  return property.activeRide[kind]||'base-'+kind;
+}
+function ownsModel(id,kind){
+  return ['car','bike'].includes(kind)&&Object.hasOwn(property.collection,id)&&
+    (id==='base-'+kind||allRides.some(m=>m.id===id&&m.kind===kind));
+}
+function selectOwned(c){
+  if(!c.rideId)return;
+  property.activeRide[c.kind]=c.rideId;
+  property.vehicles[c.kind]=property.collection[c.rideId];
+}
+function parkedTitle(d){
+  return (allRides.find(m=>m.id===d.parkedId)||modelsForSale[d.parked])?.title;
+}
+function rememberParking(){
+  const spots=property.streetParking??={};
+  for(const [id,p] of Object.entries(spots))if(p.lat===world.lat&&p.lon===world.lon)delete spots[id];
+  for(const c of cars)if(c.rideId&&c.owned){
+    delete spots[c.rideId];
+    if(c.ctrl==='parked')spots[c.rideId]={lat:world.lat,lon:world.lon,x:c.x,y:c.y,heading:c.heading,kind:c.kind};
+  }
+}
+function restoreParking(){
+  for(const [id,p] of Object.entries(property.streetParking||{})){
+    if(world.lat!==p.lat||world.lon!==p.lon||cars.some(c=>c.rideId===id||dist(c,p)<4.8)||
+       property.plots.some(d=>d.parkedId===id||d.hangar?.includes(id))||hull(p.x,p.y,p.heading,p.kind==='bike',trailModel(id))||
+       lakeDepth(p.x,p.y)>.82||intersectsCar(p,player.x,player.y,.3))continue;
+    ownedRide(p.kind,p.x,p.y,p.heading,'parked',id);
+  }
+}
+function ownedRide(kind, x, y, a, ctrl,id=activeId(kind)) {
+  const paint = property.collection[id]??property.vehicles[kind];
   const c = kind === 'bike' ? motorcycle(x, y, a, ctrl, paint) : vehicle(x, y, a, ctrl, paint);
-  for (const d of property.plots) if (d.parked===kind) d.parked=null;
+  c.rideId=id;
+  for (const d of property.plots){
+    if(d.parkedId===id)d.parked=d.parkedId=null;
+    const slot=d.hangar?.indexOf(id)??-1;
+    if(slot>=0)d.hangar[slot]=null;
+  }
+  fitRide(c,allRides.find(m=>m.id===id));
+  applyFinish(c,property.finishes[id]||0);
+  applyCarStyle(c,property.styles[id]);
+  if(ctrl==='player')selectOwned(c);
   c.owned = true;
   c.kind = kind;
   return c;
@@ -94,14 +145,17 @@ function ownedRide(kind, x, y, a, ctrl) {
 function repaint(kind, paint) {
   if (!validPaint(paint) || !Object.hasOwn(property.vehicles, kind)) return;
   property.vehicles[kind] = paint;
+  property.finishes[property.activeRide[kind]||'base-'+kind]=0;
+  property.collection[property.activeRide[kind]||'base-'+kind]=paint;
   for (const c of cars)
-    if (c.kind === kind && c.owned) {
+    if (c.rideId===activeId(kind) && c.owned) {
       c.paint = paint;
+      applyFinish(c,0);
       for (const panel of c.panels) panel.material.color.copy(col(paint));
     }
   saveGame();
 }
-function parkingSpot(kind) {
+function parkingSpot(kind,id=activeId(kind)) {
   const bike = kind === 'bike';
   for (let r of [2.4, 3.35, 4, 5.7, 7.5, 10, 14])
     for (let i = 0; i < 16; i++) {
@@ -109,9 +163,9 @@ function parkingSpot(kind) {
       const x = player.x + r * sin(a),
         y = player.y + r * cos(a);
       for (const heading of [cam.yaw + PI / 2, cam.yaw, a + PI / 2]) {
-        const test = { x, y, heading, kind };
-        if (intersectsCar(test, player.x, player.y, 0.65) || hull(x, y, heading, bike)) continue;
-        if (cars.some((c) => !(c.owned && c.kind === kind) && dist(c, test) < (bike ? 3.7 : 4.95))) continue;
+        const test = { x, y, heading, kind,model:trailModel(id) };
+        if (lakeDepth(x,y)>.05 || intersectsCar(test, player.x, player.y, 0.65) || hull(x, y, heading, bike,test.model)) continue;
+        if (cars.some((c) => c.rideId!==id && dist(c, test) < (bike ? 3.7 : 4.95))) continue;
         if (peds.some((p) => intersectsCar(test, p.x, p.y, 0.5))) continue;
         if (doors.some((d) => intersectsCar(test, d.x, d.y, 0.65))) continue;
         if (!clearReach(test, r + 0.01)) continue;
@@ -119,11 +173,18 @@ function parkingSpot(kind) {
       }
     }
 }
-function summon(kind) {
+function summon(kind,modelId,paint,finish=0) {
   if (room || player.inCar || !Object.hasOwn(property.vehicles, kind)) return shopNote('Siirry ulos jalan.');
-  const spot = parkingSpot(kind);
+  const id=modelId||activeId(kind);
+  if(!ownsModel(id,kind))return shopNote('Ajoneuvo ei ole omistuksessasi.');
+  const spot = parkingSpot(kind,id);
   if (!spot) return shopNote('Ei vapaata tilaa. Siirry lähemmäs katua ja kutsu uudelleen.');
-  const old = cars.find((c) => c.owned && c.kind === kind);
+  if(modelId&&Object.hasOwn(property.collection,modelId)){
+    property.finishes[modelId]=finish;
+    property.activeRide[kind]=modelId;
+    property.vehicles[kind]=property.collection[modelId]=paint;
+  }
+  const old = cars.find((c) => c.owned && c.rideId===id);
   if (old) {
     cars.splice(cars.indexOf(old), 1);
     disposeGroup(old.g);
@@ -136,12 +197,13 @@ function summon(kind) {
   lastMap = -1;
   saveGame();
   resume();
-  toast(modelsForSale[kind].title + ' · ' + Math.round(dist(c, player)) + ' m · E kyytiin');
+  toast((c.model||modelsForSale[kind]).title + ' · ' + Math.round(dist(c, player)) + ' m · E kyytiin');
 }
 function buyRide(kind, paint) {
   const m = modelsForSale[kind];
   if (Object.hasOwn(property.vehicles, kind) || player.money < m.price || !validPaint(paint)) return;
   player.money -= m.price;
+  property.collection['base-'+kind]=paint;
   property.vehicles[kind] = paint;
   property.wear[kind] = newRideCondition();
   saveGame();
@@ -149,6 +211,21 @@ function buyRide(kind, paint) {
 }
 function shopNote(s) {
   $('shopmsg').textContent = s;
+}
+function palaceLink(root,id){
+  const palace=vipMode && property.homes.find(h=>h.id===palaceId);
+  const palaceButton=btn(root,'◆ VIP-kartano Infinity · Kultala 04 · 0 € · '+(palace?'Mene kotiin':'Avaa VIP-koodilla'),()=>{
+    if(palace)return visitHome(palace);
+    disposeCatalogue();
+    openMenu(false);
+    const settings=$('vip-settings');
+    settings.open=true;
+    settings.scrollIntoView({block:'center'});
+    $('vip-code').focus();
+  });
+  palaceButton.id=id;
+  palaceButton.style.cssText='display:block;width:100%;margin:8px 0 14px;padding:14px;background:#281a41;color:#ffdd85;border:2px solid #e4b75e;border-radius:12px;font-weight:bold';
+  return palaceButton;
 }
 function showOffers(message = '') {
   disposeCatalogue();
@@ -178,15 +255,24 @@ function showOffers(message = '') {
     el(header, 'span', price);
     return card;
   }
+  button(root,'Ajoneuvokauppa · Tie, vesi ja ilma',fleetShop,'buy').id='fleet-shop';
+  button(root,'◆ VIP · Kulta ja timantit',()=>fleetShop('VIP'),'buy').id='vip-shop';
+  const palaceButton=palaceLink(root,'vip-home');
+  root.prepend(palaceButton);
+  const count=Object.keys(property.collection).filter(id=>ownsModel(id,'car')).length;
+  if(count)button(root,'Omat autot · '+count,()=>fleetShop(true),'buy').id='my-cars';
   button(root, 'Lähikauppa · Ruoka ja eväät', marketPage, 'buy').id = 'grocery';
   button(root,'Vaatekauppa · Sovita ja osta',()=>{resume();openFitting(true)},'buy').id='clothes-shop';
   button(root,'Lemmikkikauppa · Koira, kissa ja kani',()=>petShop(),'buy').id='pet-shop';
+
+  button(root,'Pihapuoti · Kalusteet, leikit ja kasvit',yardShop,'buy').id='yard-shop';
   if (homeNow()) studioCard(article);
   const areas = level.userData.lots;
   const plots = article(
     'Tontit ja talot',
-    areas.length ? world.name + ' · ' + areas.filter((p) => lotDeed(p)).length + '/3' : 'Kaupunkikohteet',
+    areas.length ? world.name + ' · ' + areas.filter((p) => lotDeed(p)).length + '/' + areas.length : 'Kaupunkikohteet',
   );
+  palaceLink(plots,'vip-property');
   if (areas.length) {
     el(plots, 'p', 'Osta tontti alkaen 120 € ja valitse 66 talomallista. Luksus · kuusi nelikerroksista jättikartanoa, joissa on autotalli ja valmis striimaamo.');
     button(plots, 'Selaa tontteja ja taloja', plotShop, 'buy').id = 'lot-shop';
@@ -239,7 +325,7 @@ function showOffers(message = '') {
   if (!homeNow()) studioCard(article);
   for (const [kind, m] of Object.entries(modelsForSale)) {
     const owned = Object.hasOwn(property.vehicles, kind);
-    const card = article(m.title, owned ? 'Omistuksessa' : m.price + ' €');
+    const card = article(allRides.find(x=>x.id===property.activeRide[kind])?.title||m.title, owned ? 'Omistuksessa' : m.price + ' €');
     const line = el(card, 'div', '', 'paintrow');
     const colors = [
       [0xe54626, 'Punainen'],
@@ -284,7 +370,7 @@ function showOffers(message = '') {
       ).id = 'buy-' + kind;
     } else {
       el(card, 'p', 'Kestää kolarit · Ei korjauskuluja');
-      const bay = property.plots.find(d=>d.parked===kind);
+      const bay = property.plots.find(d=>d.parkedId===activeId(kind));
       if (bay) el(card,'p','Tallissa · '+property.homes.find(h=>nickKey(h)===nickKey(bay))?.street);
       driftSwitch(card, kind);
       el(card, 'p', 'Shift + A/D vauhdissa · Pidempi luisto, vähemmän vauhtihäviötä. Vapauta Shift oikaistaksesi.');
@@ -325,3 +411,132 @@ function openShop() {
 }
 $('garage').onclick = openShop;
 $('route').onclick = guideNext;
+
+function cleanCarStyle(s){
+  const out={};
+  for(const key of ['rim','rubber','door','stripe','light'])if(validPaint(s[key]))out[key]=s[key];
+  out.coats={};
+  for(const key of ['rim','rubber','door','stripe','light']){
+    const n=s.coats?.[key];
+    if(out[key]!=null&&Number.isInteger(n)&&n>0&&n<finishes.length)out.coats[key]=n;
+  }
+  out.spokes=[5,8,12].includes(s.spokes)?s.spokes:5;
+  out.sidewall=['white','sport'].includes(s.sidewall)?s.sidewall:'plain';
+  return out;
+}
+function applyCarStyle(c,s){
+  if(!s||c.kind!=='car')return;
+  const part=(parent,g,color,x,y,z,lit=false)=>{
+    const key=typeof color==='string'?color:null;
+    const coat=key&&s.coats?.[key];
+    if(key)color=s[key];
+    const mat=lit&&!coat?new T.MeshBasicMaterial({color:col(color)}):new T.MeshPhongMaterial({color:col(color),shininess:85});
+    const o=mesh(g,mat,parent,false);
+    if(coat){
+      applyFinish({panels:[o],paint:color},coat);
+      if(lit)mat.emissive.copy(col(finishes[coat][2])).multiplyScalar(.48);
+    }
+    o.position.set(x,y,z);o.name='garage-style';return o;
+  };
+  const box=(...v)=>new T.BoxGeometry(...v);
+  for(const hub of c.tires){
+    const side=Math.sign(hub.position.x);
+    if(s.rubber!=null)applyFinish({panels:[hub.children[0]],paint:s.rubber},s.coats?.rubber||0);
+    if(s.rim!=null){
+      part(hub,new T.CylinderGeometry(.224,.224,.018,32),0x11151c,side*.164,0,0).rotation.z=PI/2;
+      for(let j=0;j<s.spokes;j++){
+        const a=TAU*j/s.spokes;
+        part(hub,box(.024,.199,.037),'rim',side*.18,.105*cos(a),.105*sin(a)).rotation.x=a;
+      }
+      part(hub,new T.TorusGeometry(.216,.015,8,36),'rim',side*.18,0,0).rotation.y=PI/2;
+      part(hub,new T.CylinderGeometry(.059,.059,.03,16),'rim',side*.196,0,0).rotation.z=PI/2;
+    }
+    if(s.sidewall!=='plain')part(hub,new T.TorusGeometry(.284,s.sidewall==='white'?.033:.012,8,40),
+      s.sidewall==='white'?0xfff8dc:0xff3434,side*.12,0,0).rotation.y=PI/2;
+  }
+  const scale=c.model?.scale||1;
+  for(const side of [-1,1]){
+    if(s.door!=null){
+      for(const z of [-.47,.47]){
+        part(c.body,box(.032,.5*scale,.918),'door',side*.949,.608*scale,z);
+        part(c.body,box(.04,.04,.17),0x252a30,side*.97,.78*scale,z+.27);
+      }
+    }
+    if(s.stripe!=null)part(c.body,box(.028,.079*scale,1.92),'stripe',side*.981,.531*scale,0);
+    if(s.light!=null)part(c.body,box(.047,.042,1.93),'light',side*.843,.213*scale,0,true);
+  }
+}
+function garageStyleMenu(){
+  const deed=room.bay.deed,id=deed.parkedId;
+  if(deed.parked!=='car')return toast('Pysäköi oma auto talliin ensin.');
+  const model=allRides.find(m=>m.id===id)||{kind:'car',id};
+  openMenu(false);$('guide').hidden=true;$('shop').hidden=false;
+  const root=$('offers');root.replaceChildren();shopNote('');
+  $('balance').textContent='Autotalli · Maksuton';
+  ui(root,'strong',parkedTitle(deed)+' · Koristele auto');
+  const canvas=ui(root,'canvas');canvas.width=800;canvas.height=380;
+  canvas.style.cssText='display:block;width:100%;max-height:34vh;object-fit:contain;transform:scaleY(-1);touch-action:none;background:#172739;border-radius:12px;margin:10px 0';
+  const preview=planPreview(canvas,true);
+  let paint=property.collection[id],finish=property.finishes[id]||0,kit=cleanCarStyle(property.styles[id]||{});
+  const draw=()=>preview.show({ride:model,paint,finish,styleKit:kit});
+  const grid=ui(root,'div');
+  grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px';
+  const defaults={body:paint,door:paint,rim:0xe9bb52,rubber:0x17181c,stripe:0xffffff,light:0x42fff5};
+  const inputs={},coats={};
+  for(const [key,name] of Object.entries({body:'Kori',door:'Ovet',rim:'Vanteet',rubber:'Renkaat',stripe:'Kylkiraita',light:'Helmavalot'})){
+    const tile=ui(grid,'div');
+    tile.style.cssText='padding:5px;background:#233749;border-radius:9px;min-width:0';
+    const label=ui(tile,'label',name);
+    label.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:6px;background:#233749;border-radius:8px';
+    const input=inputs[key]=ui(label,'input');input.type='color';input.id='style-'+key;
+    input.style.cssText='width:48px;height:32px;padding:1px;cursor:pointer';
+    const select=coats[key]=ui(tile,'select');
+    select.id='coat-'+key;select.setAttribute('aria-label',name+' · Erikoisväri');
+    select.style.cssText='width:100%;padding:7px;background:#102433;color:#ffe1a3;border:1px solid #486071;border-radius:6px';
+    finishes.forEach(([title],i)=>ui(select,'option',title).value=i);
+    select.onchange=()=>{
+      const n=Number(select.value);
+      if(key==='body')finish=n;
+      else{kit[key]??=defaults[key];kit.coats[key]=n}
+      draw();
+    };
+    input.oninput=()=>{
+      select.value='0';
+      delete kit.coats[key];
+      const v=parseInt(input.value.slice(1),16);
+      if(key==='body'){paint=v;finish=0}else kit[key]=v;
+      draw();
+    };
+  }
+  for(const [key,name,options] of [['spokes','Vanteet',[[5,'5 puolaa'],[8,'8 puolaa'],[12,'12 puolaa']]],['sidewall','Rengaskylki',[['plain','Sileä'],['white','Valkosivu'],['sport','Punainen raita']]]]){
+    const label=ui(grid,'label',name+' ');
+    const select=inputs[key]=ui(label,'select');select.id='style-'+key;
+    select.style.cssText='padding:7px;background:#233749;color:white;border-radius:6px';
+    for(const [value,title] of options)ui(select,'option',title).value=value;
+    select.onchange=()=>{
+      if(key==='spokes'){kit.rim??=defaults.rim;kit.spokes=Number(select.value)}
+      else kit.sidewall=select.value;
+      draw();
+    };
+  }
+  function sync(){
+    for(const [k,v] of Object.entries(defaults))inputs[k].value='#'+(kit[k]??v).toString(16).padStart(6,'0');
+    for(const k in coats)coats[k].value=k==='body'?finish:kit.coats[k]||0;
+    for(const k of ['spokes','sidewall'])inputs[k].value=kit[k];
+    draw();
+  }
+  const actions=row(root);
+  btn(actions,'↶',()=>preview.rotate(-.8));
+  btn(actions,'↷',()=>preview.rotate(.8));
+  btn(actions,'Poista koristeet',()=>{kit=cleanCarStyle({});finish=0;defaults.body=paint;sync()});
+  btn(actions,'Peruuta',resume);
+  btn(actions,'Tallenna',()=>{
+    property.styles[id]=kit;property.collection[id]=paint;property.finishes[id]=finish;
+    if(activeId('car')===id)property.vehicles.car=paint;
+    const saved={x:player.x,y:player.y,heading:player.heading},door=room;
+    resume();roomScene.remove(player.group);disposeGroup(roomScene);
+    interior(door,saved);
+    toast(saveGame()?'Auton tyyli tallennettu':'Tallennus estyi');
+  },false,'buy').id='style-save';
+  sync();
+}

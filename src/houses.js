@@ -171,7 +171,7 @@ const housePlans = houseSeries.flatMap(([series, desc, profile, wall, roof, trim
 function deckWidth(plan){
   return plan.villa?plan.w-.26:plan.variant===5?plan.w*.91:plan.variant===4?plan.w*.52:3.8;
 }
-function houseModel(plan, base = 0.27) {
+function houseModel(plan, base = 0.27, cutaway = null) {
   const { w, d, wall, roof, trim, floors, style, variant, profile } = plan;
   const X = w / 2,
     Z = d / 2,
@@ -183,6 +183,7 @@ function houseModel(plan, base = 0.27) {
     rgb = [],
     palette = new Map();
   function tri(a, b, c, paint) {
+    if(cutaway && [a,b,c].every(v=>v[1]>cutaway.low && v[1]<cutaway.high))return;
     if (!palette.has(paint)) palette.set(paint, col(paint).toArray());
     const color = palette.get(paint);
     xyz.push(...a, ...b, ...c);
@@ -192,7 +193,16 @@ function houseModel(plan, base = 0.27) {
     tri(a, b, c, p);
     tri(c, d, a, p);
   }
-  function box(x, y, z, w, h, d, p, tilt = 0) {
+  function box(x, y, z, w, h, d, p, tilt = 0, clipped = false) {
+    // Retain the exterior above and below the two furnished floors.
+    if(cutaway && !tilt && !clipped){
+      const bottom=y-h/2,top=y+h/2;
+      if(top>cutaway.low && bottom<cutaway.high){
+        if(bottom<cutaway.low-.001)box(x,(bottom+cutaway.low)/2,z,w,cutaway.low-bottom,d,p,0,true);
+        if(top>cutaway.high+.001)box(x,(top+cutaway.high)/2,z,w,top-cutaway.high,d,p,0,true);
+        return;
+      }
+    }
     const cs = cos(tilt),
       sn = sin(tilt);
     const v = (u, t, s) => [
@@ -282,6 +292,11 @@ function houseModel(plan, base = 0.27) {
   }
   const broad = variant === 2 || style === 7 || plan.villa;
   if (plan.villa) {
+    if (plan.vip) {
+      box(0,9.85,Z+2.06,2.7,1.08,.12,trim);
+      box(0,9.85,Z+2.13,2.6,.98,.04,roof);
+
+    }
     const u = X*.61, span = min(3.9,X*.72);
     box(u,1.31,Z+.07,span,2.64,.16,iron);
     for(let i=0;i<13;i++) box(u,.1+i*.192,Z+.166,span-.18,.177,.04,i===10?0x527489:0x34434a);
@@ -367,5 +382,12 @@ function houseModel(plan, base = 0.27) {
   g.computeVertexNormals();
   const house = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
   house.receiveShadow = house.castShadow = true;
+  if(plan.vip && (!cutaway||cutaway.high<9.85)){
+      const path = new T.CatmullRomCurve3(Array.from({length:64},(_,i)=>
+        V(1.05*sin(i*TAU/64),.33*sin(i*TAU/32),0)),true);
+      mesh(new T.TubeGeometry(path,64,.055,7,true),new T.MeshBasicMaterial({color:0x54fdea}),house,false)
+        .position.set(0,9.85,Z+2.17);
+  }
+  house.userData.base=base;
   return house;
 }

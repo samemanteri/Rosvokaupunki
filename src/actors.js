@@ -152,7 +152,21 @@ function pose(p, speed, dt) {
   }
   if (p === player) {
     posePulse(dt);
-    if (room?.civic === 'pool' && poolDepth(p.x, p.y) > 0) {
+    const age=clock-(p.strikeAt??-1);
+    if(age>=0&&age<.4&&!room&&!player.inCar){
+      const reach=sin(PI/2*clamp(age<.15?age/.15:(.4-age)/.25,0,1));
+      b.chest.rotation.y-=.32*reach;
+      b.rArm.rotation.x=mix(b.rArm.rotation.x,1.58,reach);
+      b.rElbow.rotation.x=mix(b.rElbow.rotation.x,.09,reach)+.86*sin(reach*PI);
+      b.lArm.rotation.x+=.45*reach;b.lElbow.rotation.x+=1.36*reach;
+    }
+    if(p.style?.cape){
+      const cape=p.style.cape;
+      cape.visible=p.style.capeActive&&poolDepth(p.x,p.y)<.45;
+      if(cape.visible)waveCape(cape,clock,speed,jump);
+    }
+    if (poolDepth(p.x, p.y) > 0) {
+      if(!room)p.body.position.y-=lakeDepth(p.x,p.y);
       poolPose(p);
       return;
     }
@@ -199,12 +213,12 @@ function prism(w, l, rows, color) {
   );
 }
 const paints = [0x752d2a, 0x233d52, 0xb6b8b2, 0x2e3336, 0xcac7bb, 0x486558, 0x244d68, 0x974422];
-function vehicle(x, y, heading, ctrl, paint = pick(paints)) {
+function vehicle(x, y, heading, ctrl, paint = pick(paints),preview=false) {
   const g = new T.Group(),
     body = new T.Group(),
     tires = [],
     cop = ctrl === 'cop';
-  level.add(g);
+  if(!preview)level.add(g);
   g.add(body);
   const shade = blob(g, 3.6, 6.1);
   shade.position.y = 0.045;
@@ -327,6 +341,7 @@ function vehicle(x, y, heading, ctrl, paint = pick(paints)) {
     tires,
     paint,
     lights,
+    policeCar:cop,
     x,
     y,
     heading,
@@ -337,30 +352,42 @@ function vehicle(x, y, heading, ctrl, paint = pick(paints)) {
     baseSpeed: range(5, 9),
     spin: 0,
   };
-  cars.push(c);
+  if(!preview)cars.push(c);
   return c;
 }
 function placeCar(c, dt) {
+  if(c.neon)c.neon.material.opacity=.7+.18*sin(clock*3);
+  if(c.craft)return placeCraft(c,dt);
   const sx = sin(c.heading),
     sy = cos(c.heading);
   const bike = c.kind === 'bike',
     axle = bike ? 0.74 : 1.4;
   if (bike) c.rider.g.visible = c.ctrl === 'player';
-  const front = height(c.x + sx * axle, c.y + sy * axle),
-    back = height(c.x - sx * axle, c.y - sy * axle);
-  const left = height(c.x - sy * 0.88, c.y + sx * 0.88),
-    right = height(c.x + sy * 0.88, c.y - sx * 0.88);
+  const ground=room?.rampRide&&c===player.inCar?floorY:height;
+  const front = ground(c.x + sx * axle, c.y + sy * axle),
+    back = ground(c.x - sx * axle, c.y - sy * axle);
+  const left = ground(c.x - sy * 0.88, c.y + sx * 0.88),
+    right = ground(c.x + sy * 0.88, c.y - sx * 0.88);
   c.g.position.set(c.x, (front + back) * 0.5 + 0.012, -c.y);
   c.g.rotation.y = -c.heading;
   c.body.rotation.x = atan2(front - back, axle * 2);
   c.body.rotation.z = atan2(right - left, 1.76) + c.roll;
   c.shade.rotation.set(-PI / 2 + c.body.rotation.x, 0, c.body.rotation.z, 'ZXY');
-  c.spin -= (c.speed * dt) / 0.34;
+  const radius=c.model?.offroad?.43:bike?.34:.343;
+  c.spin -= (c.speed * dt) / radius;
+  const hubPoint=V(0,0,0);
   c.tires.forEach((o, i) => {
+    // Solve the hub height in the tilted chassis frame, including body roll.
+    const local=o.position;
+    for(let pass=0;pass<2;pass++){
+      const point=hubPoint.copy(local).applyEuler(c.body.rotation);
+      const ground=(room?.rampRide&&c===player.inCar?floorY:height)(c.x+point.x*sy-point.z*sx,c.y-point.x*sx-point.z*sy);
+      local.y+=(ground+radius-c.g.position.y-point.y)/(cos(c.body.rotation.x)*cos(c.body.rotation.z));
+    }
     o.rotation.order = 'YXZ';
-    o.rotation.y = i % 2 ? 0 : -c.steer;
+    o.rotation.y = c.model?.wheels?(local.z<-.4?-c.steer:0):i % 2 ? 0 : -c.steer;
     o.rotation.x = c.spin;
   });
-  if (c.lights) c.lights.forEach((o, i) => (o.visible = floor(clock * 7) % 2 === i));
-  c.g.visible = dist(c, player) < 145;
+  if (c.lights) c.lights.forEach((o, i) => (o.visible = (c.ctrl==='cop'?!!c.chasing:c===player.inCar&&!!c.beacons) && floor(clock * 7) % 2 === i));
+  c.g.visible = dist(c, player) < (c.ctrl==='cop'?165:145);
 }

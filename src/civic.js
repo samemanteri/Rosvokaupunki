@@ -114,6 +114,7 @@ function arrest() {
   toast('Jäit kiinni · Sakko ' + fine + ' €');
 }
 function poolDepth(x, y) {
+  if(!room)return lakeDepth(x,y);
   return room?.civic === 'pool' ? 1.19 * clamp(min(3.39 - abs(x), y + 1.48, 3.78 - y) / 0.83, 0, 1) : 0;
 }
 function poolPose(p) {

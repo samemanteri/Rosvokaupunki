@@ -96,7 +96,7 @@ function atmosphere(dt) {
     }
     drops.attributes.position.needsUpdate = true;
   }
-  const car = player.inCar;
+  const car = player.inCar?.craft?null:player.inCar;
   tails.visible = !!(car && (keys.Space || driveAxis() * car.speed < 0));
   beam.intensity = car && lamps ? 4.7 : 0;
   if (car) {
@@ -135,7 +135,10 @@ function audioStart() {
     gain.connect(mixer);
     gain.gain.value = 0;
     hum.start();
-    motor = { hum, gain };
+    const siren=soundContext.createOscillator(),levelGain=soundContext.createGain();
+    siren.type='triangle';levelGain.gain.value=0;
+    siren.connect(levelGain);levelGain.connect(mixer);siren.start();
+    motor = { hum, gain, siren, levelGain };
   }
   if (soundContext.state === 'suspended') soundContext.resume().catch(() => {});
 }
@@ -161,6 +164,9 @@ function updateAudio() {
   const t = soundContext.currentTime,
     v = player.inCar;
   mixer.gain.value = paused || !document.hasFocus() ? 0 : book.prefs.volume;
+  const sounding=v?.policeCar&&v.siren;
+  motor.levelGain.gain.setTargetAtTime(sounding?.21:0,t,.015);
+  if(sounding)motor.siren.frequency.setTargetAtTime(810+290*sin(t*5.7),t,.035);
   motor.gain.gain.setTargetAtTime(v ? 0.18 : 0, t, 0.035);
   motor.hum.frequency.setTargetAtTime(v ? (v.kind === 'bike' ? 77 : 48) + abs(v.speed) * 4 : 48, t, 0.065);
   if (!v && player.speed > 0.6 && !player.jumpY && clock >= nextStep) {
@@ -230,6 +236,12 @@ function extraKey(e) {
       toast(toggleRun ? 'Juoksu päällä' : 'Kävely');
       break;
     case 'KeyQ':
+      if(v?.model?.offroad){
+        if(abs(v.speed)*3.6>=15)return toast('Hidasta alle 15 km/h ennen vaihtoa');
+        v.lowRange=!v.lowRange;
+        return toast(v.lowRange?'4×4 · Hidas vaihde':'4×4 · Maantievaihde');
+      }
+      if(v?.model?.hakker)return toggleHakker(v);
       if (!v && !player.robbing) {
         autoWalk = !autoWalk;
         toast(autoWalk ? 'Automaattikävely · Q pysäyttää' : 'Kävely pysäytetty');
@@ -272,6 +284,10 @@ function extraHud() {
       (v.drift ? ' · DRIFT' : v.skid ? ' · JARRU' : '');
     $('driveInfo').style.color = v.drift ? '#81f1ff' : '#ffdc91';
     $('speed').style.color = abs(v.speed) * 3.6 > limitKmh + 0.5 ? '#ff8a72' : 'white';
+  }
+  if(v?.craft){
+    $('driveInfo').textContent=v.model.air?'Korkeus '+Math.round(v.alt)+' m':'Vesillä';
+    $('speed').style.color='white';
   }
   const risk = $('risk');
   risk.hidden = !player.wanted || !!room;

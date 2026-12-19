@@ -56,6 +56,8 @@ addEventListener('keydown', (e) => {
   if (paused || e.target.tagName === 'INPUT' || e.ctrlKey || e.altKey || e.metaKey) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if(room?.rampRide){keys[e.code]=true;return}
+  if(e.code==='KeyB'&&player.inCar&&!player.inCar.craft&&villaBay()?.deed.dig===3)return startDriveRamp(villaBay());
   if (['Digit8', 'Digit9', 'Digit0', 'BracketLeft', 'BracketRight'].includes(e.code)) {
     if (e.code === 'Digit0') toggleTune();
     else skipTune(e.code === 'Digit8' || e.code === 'BracketLeft' ? -1 : 1);
@@ -77,6 +79,11 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'F3' && room?.plan?.villa) { e.preventDefault(); mansionLift(); return; }
   if (e.code === 'F2') { e.preventDefault(); cycleView(); return; }
+  if(!finder.open&&player.inCar?.policeCar&&['Digit1','Digit2','Numpad1','Numpad2'].includes(e.code)){
+    const c=player.inCar,lights=e.code.endsWith('1'),key=lights?'beacons':'siren';
+    c[key]=!c[key];audioStart();updateAudio();
+    toast((lights?'Hälytysvalot':'Sireeni')+(c[key]?' päällä':' pois'));saveGame();return;
+  }
   if (activeDispute() && ['Enter', 'Digit4', 'Digit5', 'Digit6', 'KeyR', 'KeyG'].includes(e.code)) return;
   if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') {
     e.preventDefault();
@@ -99,6 +106,16 @@ addEventListener('keydown', (e) => {
     sayLine();
     return;
   }
+  if(room?.bunker&&['KeyB','KeyF','KeyO','KeyT','KeyE'].includes(e.code)){
+    if(finder.open)closeFinder();
+    if(e.code==='KeyE'&&nearDummy())return swapDummy();
+    if(e.code==='KeyT')return hallStyleMenu();
+    return e.code==='KeyO'||e.code==='KeyE'?openComputer():e.code==='KeyF'?changeBase(false):hallParking();
+  }
+  if(room?.garage&&e.code==='KeyB'){
+    if(finder.open)closeFinder();
+    return digBase();
+  }
   if (e.code === 'KeyO' && layoutNow()?.penthouse && !layoutNow().upper && !onStairs()) return openGallery('videos');
   if (e.code === 'KeyO') {
     openComputer();
@@ -111,6 +128,12 @@ addEventListener('keydown', (e) => {
   }
   if (finder.open && e.code === 'KeyH') return;
   if (finder.open && ['KeyE', 'KeyF', 'KeyR', 'KeyZ'].includes(e.code)) closeFinder();
+  if(e.code==='KeyT'&&room?.garage)return garageStyleMenu();
+  if(e.code==='Space'&&atJumpRail()){e.preventDefault();return jumpFromDeck()}
+  if(e.code==='KeyE'&&!player.inCar){
+    const bay=room?.bay||villaBay();
+    if(bay?.deed.parked)return useVillaBay(bay,true);
+  }
   if (e.code === 'KeyF') {
     const bay = villaBay();
     if (bay) return useVillaBay(bay);
@@ -119,7 +142,10 @@ addEventListener('keydown', (e) => {
   if (room?.market && e.code === 'KeyT') {
     if (atMarketTill()) {
       openShop();
-      marketPage();
+      if(room.kind===2){resume();openFitting(true)}
+      else if(room.kind===11)fleetShop();
+      else if(room.shopId&&![0,1,5,7].includes(room.kind))showOffers();
+      else marketPage();
     } else toast('Siirry lähemmäs kassaa');
     return;
   }
@@ -149,15 +175,26 @@ addEventListener('blur', () => {
   release();
   saveGame();
 });
+let strikeClick=null;
 $('c').onpointerdown = (e) => {
+  strikeClick=e.isPrimary&&e.button===0&&canStrike()?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
   dragging = true;
   lx = e.clientX;
   ly = e.clientY;
   $('c').setPointerCapture(e.pointerId);
 };
-$('c').onlostpointercapture = () => (dragging = false);
+$('c').onpointerup=e=>{
+  const start=strikeClick;
+  strikeClick=null;
+  if(dragging&&start?.id===e.pointerId&&e.button===0&&hypot(e.clientX-start.x,e.clientY-start.y)<6&&canStrike()){
+    player.strikeAt=clock;player.strikePending=true;
+    player.heading=cam.yaw;
+  }
+};
+$('c').onlostpointercapture = () => {dragging=false;strikeClick=null};
 $('c').onpointermove = (e) => {
   if (!dragging || paused) return;
+  if(strikeClick&&hypot(e.clientX-strikeClick.x,e.clientY-strikeClick.y)>=6)strikeClick=null;
   let dx = (e.clientX - lx) * 0.005 * book.prefs.sensitivity;
   if (tour.site) tour.yaw += dx / finder.zoom;
   else if (finder.open && finder.selfie) finder.side = clamp(finder.side + dx, -1.2, 1.2);
@@ -191,6 +228,15 @@ function drawMap() {
   c.translate(180, 125);
   if (room?.plan) {
     paintHomeMap(c, layoutNow());
+  } else if(room?.bunker&&player.y< -24){
+    c.fillStyle='#324459';c.fillRect(-22,-104,44,208);
+    c.fillStyle='#ffe1a0';c.fillRect(-22,-104,44,5);
+    c.translate(player.x*10,-(player.y+33)*10);
+  } else if(room?.bunker){
+    c.fillStyle='#324459';c.fillRect(-144,-108,288,216);
+    c.fillStyle='#61edda';
+    for(const b of furniture)c.fillRect((b.x-b.w/2)*4.5,(-b.y-b.d/2)*4.5,b.w*4.5,b.d*4.5);
+    c.translate(player.x*4.5,-player.y*4.5);
   } else if (room) {
     c.fillStyle = '#37505c';
     c.fillRect(-120, -108, 240, 216);
@@ -243,7 +289,7 @@ function drawMap() {
     ? homeNow()
       ? homeLabel(homeNow())
       : (room.market
-          ? 'Lähikauppa'
+          ? room.shopId?'Liike':'Lähikauppa'
           : room.civic
             ? publicSites[room.civic].name
             : room.bank
@@ -272,8 +318,8 @@ function updateHUD() {
     : room
       ? inCustody()
         ? 'Vankila'
-        : room.market
-          ? 'Lähikauppa'
+        : room.bunker ? 'Jättihalli' : room.garage ? 'Autotallissa' : room.market
+          ? room.shopId?'Kaupassa':'Lähikauppa'
           : room.civic
             ? publicSites[room.civic].name
             : layoutNow()?.upper && player.y < -layoutNow().Y ? 'Parvekkeella'
@@ -286,10 +332,13 @@ function updateHUD() {
                   : '1. kerros'
               : 'Sisällä'
       : c
-        ? c.kind === 'bike'
+        ? c.craft?c.model.type:c.model?.wheels?c.model.title:c.kind === 'bike'
           ? 'Moottoripyörä'
           : 'Autossa'
-        : 'Jalan';
+        : lakeDepth(player.x,player.y)>.75?'Ui':lakeDepth(player.x,player.y)>.05?'Kahlaa':'Jalan';
+  if(infinityMove()>1)$('mode').textContent+=' · ∞ +50 %';
+  const goal=cityGoals[book.season.pin];
+  if(goal)$('mode').textContent+=' · '+goal[0]+' '+min(100,floor(goal[2]()*100))+' %';
   $('stars').textContent = '★'.repeat(player.wanted) + '☆'.repeat(5 - player.wanted);
   $('money').textContent = player.money.toLocaleString('fi-FI');
   $('speed').textContent = c ? Math.round(abs(c.speed) * 3.6) : '';
@@ -302,26 +351,23 @@ function updateHUD() {
   const eastWest = abs(player.x) >= abs(player.y);
   const nextDistrict = !room && reach > 365 && neighbour(eastWest ? Math.sign(player.x) : 0, eastWest ? 0 : Math.sign(player.y));
   const locationLabel = nextDistrict && edgeReady
-    ? nextDistrict.name + ' · ' + Math.max(0, Math.ceil(489 - reach)) + ' m'
+    ? (book.work?'Keikka kesken · ':'') + nextDistrict.name + ' · ' + Math.max(0, Math.ceil(489 - reach)) + ' m'
     : world.name;
   if ($('locname').textContent !== locationLabel) $('locname').textContent = locationLabel;
-  if (edgeReady && !room && reach > 489 && !paused) {
-    if (crossDistrict()) return;
-    openMenu(true);
-    $('error').textContent = 'Olet kartan reunalla. Voit jatkaa verkon kautta lähialueelle.';
-    const btn = document.createElement('button');
-    btn.textContent = 'Jatka lähialueelle';
-    btn.onclick = () =>
-      travel(world.name, [
-        world.lat + player.y / 111320,
-        world.lon + player.x / (111320 * cos(world.lat * toRad)),
-      ]);
-    $('error').append(document.createElement('br'), btn);
-    edgeReady = false;
+  if (!edgeReady && waitingForJob && !book.work && !inCustody()) {
+    edgeReady = true;
+    waitingForJob = false;
+  }
+  if (edgeReady && !room && reach > 489 && !paused && nextDistrict) {
+    // Don't teleport a player returning inland or loading a stationary save.
+    const vx=c?sin(c.heading)*c.speed:player.vx;
+    const vy=c?cos(c.heading)*c.speed:player.vyPlanar;
+    if ((eastWest ? player.x*vx : player.y*vy)>0) crossDistrict();
   }
 }
 let previous = 0,
   acc = 0,
+  waitingForJob = false,
   edgeReady = true;
 function frame(t) {
   requestAnimationFrame(frame);
@@ -335,13 +381,16 @@ function frame(t) {
     acc -= 1 / 90;
   }
   if (!room && max(abs(player.x), abs(player.y)) < 465) edgeReady = true;
+  if(room?.bunker)tickReef();
+  if(room?.rampRide)placeCar(player.inCar,dt);
   if (!player.inCar) pose(player, player.speed, dt);
   tickEntrance(dt);
   followCompanion(dt);
   if (!room) {
+    level.userData.wave.set(player.x,player.y,clock,player.inCar?.kind==='heli'?0:lakeDepth(player.x,player.y)*min(1,.32+abs(player.inCar?.speed??player.speed)*.4));
     paintNear(player.x, player.y);
     for (let p of peds) {
-      p.g.visible = dist(p, player) < 80;
+      p.g.visible = dist(p, player) < (p.type==='cop'?165:80);
       if (p.g.visible) pose(p, p.speed, dt);
     }
     for (let c of cars) placeCar(c, dt);
@@ -382,11 +431,14 @@ async function boot() {
     // The test wallet never depletes. Infinity is only used in memory.
     if (testMode) Object.defineProperty(player,'money',{get:()=>Infinity,set:()=>{}});
     player.wanted = s?.wanted || 0;
+    phoneCases=readCases(s?.phoneCases);
+    player.punchHits=Number.isInteger(s?.punchHits)&&s.punchHits>=0&&s.punchHits<7?s.punchHits:0;
     cooldowns = s?.cooldowns || {};
     cam.mode = [1,2].includes(s?.viewMode) ? s.viewMode : 0;
     viewLabels();
     restoreProperty(s?.property);
     readBook(s?.book);
+    if(vipMode)unlockVip();
     const savedMap =
       s && [...presets, read(SLOT + '.map')].find((m) => m && m.lat === s.lat && m.lon === s.lon);
     const params = new URLSearchParams(location.search);

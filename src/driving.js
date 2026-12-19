@@ -9,7 +9,7 @@ function traction(c, v, turnRate, steer, brake, opposing, dt) {
   const tuned = driftTuned(c) && v > 0;
   const wet = weatherNow() === 'rain';
   const slidingGrip = tuned ? (bike ? 1.68 : 1.14) : (bike ? 2.45 : 1.75);
-  const grip = (slide ? slidingGrip : speed < 3 ? 22 : 13) * (wet ? 0.76 : 1);
+  const grip = (slide ? slidingGrip : speed < 3 ? 22 : 13) * (wet ? 0.76 : 1) * (c.lowRange?1.85:1);
   const yaw = turnRate * (slide ? (tuned ? 1.46 : 1.32) : 1);
   const limit = tuned ? (bike ? 0.65 : 0.94) : (bike ? 0.53 : 0.76);
   c.slip = clamp(((c.slip || 0) - yaw * dt) * Math.exp(-grip * dt), -limit, limit) * min(1, speed / 3);
@@ -68,7 +68,7 @@ function tyrePrints(c) {
   c.lastAxle = { x, y, dx, dy };
   if (!prev || hypot(prev.x - x, prev.y - y) > 1.1) return;
   const m = (level.userData.rubber ??= rubberLayer());
-  for (const side of bike ? [0] : [-0.88, 0.88]) {
+  for (const side of c.model?.wheels&&c.model.trail!==5?[-.54,.54]:bike ? [0] : [-0.88, 0.88]) {
     let i = m.head * 6;
     function vertex(pt, offset) {
       const a = pt.x + pt.dx * (side + offset),

@@ -1,10 +1,85 @@
 // Wheelbase 1.48 m. Local travel direction is -Z, wheel pivots are in axle centres.
-function motorcycle(x, y, heading, ctrl, paint) {
+function trailBody(c,m,box){
+  const n=m.trail,steel=0x293039,black=0x161920,chrome=0xc8d3db;
+  for(const part of c.body.children)if(part!==c.rider.g)part.visible=false;
+  c.panels=c.panels.filter(p=>p.parent!==c.body);
+  c.tires=[];
+  const tireMat=new T.MeshPhongMaterial({color:0x151619}),rimMat=new T.MeshPhongMaterial({color:chrome});
+  function cylinder(parent,x,y,z,r,w,mat){
+    const o=mesh(new T.CylinderGeometry(r,r,w,20),mat,parent,false);
+    o.position.set(x,y,z);o.rotation.z=PI/2;return o;
+  }
+  function bar(a,b,r=.028,color=steel){
+    const v=V(...a),d=V(...b).sub(v);
+    const o=mesh(new T.CylinderGeometry(r,r,d.length(),8),new T.MeshPhongMaterial({color}),c.body,false);
+    o.position.copy(v).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());
+  }
+  for(const z of m.wheels===6?[-.74,.01,.76]:[-.74,.74]){
+    const single=n===4&&z<0||n===5&&z>0;
+    if(!single)box(0,.34,z,1.13,.084,.085,steel);
+    for(const s of single?[0]:[-1,1]){
+      const x=s*.54,hub=new T.Group();hub.position.set(x,.34,z);c.body.add(hub);c.tires.push(hub);
+      cylinder(hub,0,0,0,.319,.276,tireMat);
+      cylinder(hub,0,0,0,.204,.285,rimMat);
+      cylinder(hub,0,0,0,.144,.293,tireMat);
+      cylinder(hub,0,0,0,.072,.307,rimMat);
+      if(!single)bar([0,.53,z*.68],[x,.34,z],.05,chrome);
+      for(let i=0;i<16;i++){
+        const a=i*TAU/16;
+        const tread=mesh(new T.BoxGeometry(.291,.039,.079),tireMat,hub,false);
+        tread.position.set(0,.32*cos(a),.32*sin(a));tread.rotation.x=a;
+      }
+    }
+  }
+  box(0,.47,0,.56,.45,1.1,steel);
+  box(0,.82,.22,.38,.16,.76,black);
+  box(0,.78,-.38,.54,.32,.5,c.paint,.12);
+  box(0,.76,-.77,n===4?.36:1.33,.16,.58,c.paint,.13);
+  box(0,.73,.77,n===5?.39:1.32,.14,.56);
+  box(0,.52,-.95,.58,.24,.14,steel);
+  for(const y of [.46,.53,.60])box(0,y,-1.03,.49,.022,.025,chrome);
+  bar([0,.84,-.51],[0,1.09,-.48],.046);
+  for(const s of [-1,1]){
+    bar([0,1.09,-.48],[s*.36,1.18,-.43],.032,black);
+    box(s*(n===4?.105:.41),.737,-1.062,n===4?.12:.29,.082,.038,0xffefb5);
+    box(s*(n===5?.11:.43),.741,1.056,.145,.07,.027,0xff2435);
+    box(s*.36,.31,0,.26,.055,.72,black);
+    if(n===4||n===5)bar([s*.12,.34,n===4?-.74:.74],[s*.14,.8,n===4?-.52:.54],.035,chrome);
+    if(n===6||n===7){
+      const x=s*.53;
+      bar([x,.72,-.83],[x,1.89,-.29],.042);
+      bar([x,1.89,-.29],[x,1.89,.52],.042);
+      bar([x,1.89,.52],[x,.72,.95],.042);
+      bar([x,.75,.73],[x,.41,0],.039);
+      bar([x,.41,0],[x,.75,-.72],.039);
+      bar([x,1.89,.52],[-x,.75,.93],.026);
+    }
+    if(n===1||n===5)box(s*.59,.87,.82,.041,.31,.05,steel);
+  }
+  if(n===1||n===5)box(0,1.035,.82,1.28,.062,.25);
+  if(n===6||n===7){
+    for(const z of [-.29,.52])bar([-.53,1.89,z],[.53,1.89,z],.041);
+    if(n===7)box(0,1.945,.11,1.16,.065,.93);
+  }
+  if(n===2||n===3||n===8){
+    box(0,.96,.8,1.13,.32,.48,n===3?c.paint:steel);
+    box(0,1.131,.8,1.16,.045,.51,n===8?0xb27940:black);
+    if(n===2)for(let i=-2;i<=2;i++)box(i*.19,.895,-.75,.049,.078,.51,steel);
+    if(n===8)cylinder(c.body,0,1.29,.81,.145,.91,new T.MeshPhongMaterial({color:0xb39c64}));
+    if(n===3)for(let i=-2;i<=2;i++)box(i*.21,.96,1.053,.046,.265,.035,steel);
+  }
+  if(n===9){
+    box(0,.27,-1.29,1.65,.46,.115,0xee681c,-.21);
+    box(0,.065,-1.347,1.68,.072,.107,steel);
+    for(const s of [-1,1])bar([s*.21,.45,-.85],[s*.54,.24,-1.29],.047);
+  }
+}
+function motorcycle(x, y, heading, ctrl, paint,preview=false) {
   const g = new T.Group(),
     body = new T.Group(),
     tires = [],
     panels = [];
-  level.add(g);
+  if(!preview)level.add(g);
   g.add(body);
   const shade = blob(g, 1.66, 3.3);
   const black = 0x20232b,
@@ -91,7 +166,8 @@ function motorcycle(x, y, heading, ctrl, paint) {
   plate.position.set(0, 0.74, 0.954);
   plate.rotation.x = 0.25;
   // A seated clone keeps the walking rig untouched when entering and dismounting.
-  const rider = person(0);
+  const rider = person(0,true);
+  rider.seated=true;
   stylePerson(rider, book.look, book.jacket);
   body.add(rider.g);
   rider.footShadow.visible = false;
@@ -137,6 +213,6 @@ function motorcycle(x, y, heading, ctrl, paint) {
     roll: 0,
     spin: 0,
   };
-  cars.push(c);
+  if(!preview)cars.push(c);
   return c;
 }

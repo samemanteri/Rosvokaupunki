@@ -444,7 +444,7 @@ function atlasPage(root) {
   if (activeStop()) btn(links, 'Työrasti', () => select(activeStop(), objective()));
   for (const v of cars)
     if (v.owned && v !== player.inCar)
-      btn(links, modelsForSale[v.kind].title, () => select(v, modelsForSale[v.kind].title));
+      btn(links, (v.model||modelsForSale[v.kind]).title, () => select(v, (v.model||modelsForSale[v.kind]).title));
   for (const p of book.favorites)
     if (p.city === cityKey()) {
       const line = row(root);
@@ -631,7 +631,7 @@ function stuffPage(root) {
       ).id = id;
     }
     driftSwitch(r, kind);
-    const parked = cars.find((c) => c.kind === kind && c.owned && c !== player.inCar);
+    const parked = cars.find((c) => c.rideId===activeId(kind) && c.owned && c !== player.inCar);
     if (parked)
       btn(r, 'Talliin', () => {
         cars.splice(cars.indexOf(parked), 1);

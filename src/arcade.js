@@ -2,6 +2,21 @@
 // A single active game owns its animation frame and key handler. The main simulation stays paused.
 const arcadeTitles = ['Kattoloikka', 'Muistiparit', 'Valoruudukko'];
 const arcadeKeys = ['roofs', 'pairs', 'lights'];
+const bunkerGames=[
+ ['three','Ristinolla','Voita kone kolmella merkillä.'],
+ ['guess','Salaluku','Arvaa luku 1–25 viidellä yrityksellä.'],
+ ['sum','Pikalasku','Ratkaise viisi laskua.'],
+ ['react','Lähtövalo','Paina heti kun valo vaihtuu.'],
+ ['order','Numeroralli','Löydä numerot järjestyksessä.'],
+ ['echo','Kaikukoodi','Toista pitenevä numerosarja.'],
+ ['vault','Holvijahti','Kerää timantit ja vältä ansat.'],
+ ['sticks','Viimeinen tikku','Ota 1–3 tikkua. Viimeinen voittaa.'],
+ ['duel','Kivi, paperi, sakset','Voita kolme erää.'],
+ ['slide','Liukupalat','Järjestä palat 1–8 siirtämällä niitä tyhjään ruutuun.'],
+ ['odd','Värisilmä','Etsi poikkeava sävy viidesti.'],
+ ['hit','Neonjahti','Osu kymmeneen vaihtuvaan maaliin.']
+];
+for(const [id,title] of bunkerGames){arcadeKeys.push(id);arcadeTitles.push(title)}
 function readArcade(saved) {
   return Object.fromEntries(
     arcadeKeys.map((key) => [key, Number.isSafeInteger(saved?.[key]) ? clamp(saved[key], 0, 1e7) : 0]),
@@ -64,7 +79,7 @@ function computerReady() {
 }
 function openComputer() {
   if(layoutNow()?.penthouse) return toast('Pelitietokone on 2. kerroksessa');
-  if (!computerReady()) {
+  if (!room?.bunker&&!computerReady()) {
     if (room?.plan?.floors === 2 && !layoutNow().upper) return toast('Tietokone on yläkerrassa');
     return toast(homeNow() ? 'Kävele tietokoneen viereen' : 'Tietokone on omassa kodissa · U avaa puhelimen');
   }
@@ -89,10 +104,11 @@ function arcadeMenu(root, pc = false, index = -1) {
   stopArcade();
   root.replaceChildren();
   $('dialog').scrollTop = 0;
+  const bunker=pc&&room?.bunker;
   const wrapper = ui(root, 'div', '', 'arcade');
   if (index < 0) {
-    ui(wrapper, 'small', pc ? 'KOTIKONE   /   PELIT' : 'PUHELIN   /   PELIT');
-    ui(wrapper, 'h2', 'Pelihylly');
+    ui(wrapper, 'small', bunker?'TUKIKOHTA   /   −01':pc ? 'KOTIKONE   /   PELIT' : 'PUHELIN   /   PELIT');
+    ui(wrapper, 'h2', bunker?'Neon Arcade · 15 peliä':'Pelihylly');
     if (pc && studioReady())
       btn(
         wrapper,
@@ -102,16 +118,16 @@ function arcadeMenu(root, pc = false, index = -1) {
         'studio-link',
       ).id = 'pc-stream';
     const desc = ['Hyppää katolta toiselle.', 'Etsi kuusi kuvaparia.', 'Sytytä kaikki ruudut.'];
-    for (let i = 0; i < 3; i++) {
-      const b = btn(wrapper, '', () => arcadeMenu(root, pc, i), false, 'game-pick g' + i);
+    for (let i = 0; i < (bunker?arcadeKeys.length:3); i++) {
+      const b = btn(wrapper, '', () => arcadeMenu(root, pc, i), false, 'game-pick g' + (i%3));
       b.id = 'play-' + arcadeKeys[i];
-      ui(b, 'span', ['↗', '◆', '✦'][i], 'game-sign');
+      ui(b, 'span', ['↗', '◆', '✦'][i]||String(i+1), 'game-sign');
       const name = ui(b, 'div');
       ui(name, 'strong', arcadeTitles[i]);
-      ui(name, 'span', desc[i]);
+      ui(name, 'span', desc[i]||bunkerGames[i-3][2]);
       ui(name, 'small', 'Ennätys  ' + book.arcade[arcadeKeys[i]]);
     }
-    ui(wrapper, 'p', 'Samat ennätykset puhelimessa ja kotikoneella.');
+    ui(wrapper, 'p', bunker?'Esc sulkee pelihallin. Ennätykset tallentuvat selaimeen.':'Samat ennätykset puhelimessa ja kotikoneella.');
     return;
   }
   const key = arcadeKeys[index];
@@ -140,7 +156,7 @@ function arcadeMenu(root, pc = false, index = -1) {
     status.dataset.finished = 'yes';
     restart.textContent = 'Pelaa uudestaan';
   };
-  arcadeCleanup = [playRoofs, playPairs, playGrid][index](board, status, instructions, end);
+  arcadeCleanup = index>=3?playBunker(index-3,board,status,instructions,end):[playRoofs, playPairs, playGrid][index](board, status, instructions, end);
 }
 function playPairs(board, status, info, end) {
   const faces = ['☀', '◆', '♠', '✿', '★', '♫'],
@@ -392,4 +408,146 @@ function playRoofs(board, status, info, end) {
     cancelAnimationFrame(request);
     removeEventListener('keydown', keyboard, true);
   };
+}
+
+function playBunker(index,board,status,info,end){
+  const [id,,hint]=bunkerGames[index];
+  info.textContent=hint;
+  const random=n=>floor(Math.random()*n);
+  const range=n=>Array.from({length:n},(_,i)=>i);
+  function shuffle(a){
+    for(let i=a.length-1;i>0;i--){const j=random(i+1);[a[i],a[j]]=[a[j],a[i]]}
+    return a;
+  }
+  let timer,done=false,start=performance.now(),round=0,points=0;
+  const elapsed=()=>Math.round(performance.now()-start);
+  const finish=(n,text='Valmis!')=>{
+    done=true;clearTimeout(timer);
+    board.querySelectorAll('button').forEach(b=>b.disabled=true);
+    end(n,text);
+  };
+  function grid(n,labels,click){
+    board.replaceChildren();
+    board.style.cssText='display:grid;grid-template-columns:repeat('+n+',1fr);gap:7px;max-width:360px';
+    return labels.map((v,i)=>{
+      const b=btn(board,String(v),()=>{if(!done)click(i,b)});
+      b.style.fontSize=n===1?'22px':'20px';
+      if(n===1)b.style.aspectRatio='3';
+      return b;
+    });
+  }
+  if(id==='three'){
+    const a=range(9).map(()=>''),lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    const wins=v=>lines.some(l=>l.every(i=>a[i]===v));
+    const cells=grid(3,a,(i,b)=>{
+      a[i]=b.textContent='×';b.disabled=true;b.classList.add('face');
+      if(wins('×'))return finish(100,'Voitit!');
+      const free=shuffle(range(9).filter(j=>!a[j]));
+      if(!free.length)return finish(25,'Tasapeli');
+      const win=v=>free.find(j=>{a[j]=v;const ok=wins(v);a[j]='';return ok});
+      const j=win('○')??win('×')??free[0];
+      a[j]=cells[j].textContent='○';cells[j].disabled=true;
+      if(wins('○'))finish(0,'Kone voitti');
+    });
+    status.textContent='Sinä ×   ·   Kone ○';
+  }else if(id==='guess'){
+    const target=random(25)+1;
+    status.textContent='5 yritystä';
+    const cells=grid(5,range(25).map(i=>i+1),i=>{
+      const v=i+1;round++;
+      if(v===target)return finish((6-round)*20,'Oikein!');
+      if(round===5)return finish(0,'Luku oli '+target);
+      status.textContent=(v<target?'Suurempi':'Pienempi')+' kuin '+v+' · Jäljellä '+(5-round);
+      cells.forEach((b,j)=>{if(v<target?j<=i:j>=i)b.disabled=true});
+    });
+  }else if(id==='sum'||id==='odd'){
+    function next(){
+      const a=10+random(40),b=1+random(9),v=round%2?a-b:a+b;
+      const odd=random(16),values=shuffle([v,v+2,v-1,v+5]);
+      const math=id==='sum';
+      status.textContent=(round+1)+'/5 · '+(math?a+(round%2?' − ':' + ')+b+' = ?':'Valitse eri sävy');
+      const cells=grid(math?2:4,math?values:range(16).map(()=>''),i=>{
+        if(math?values[i]===v:i===odd)points+=20;
+        if(++round===5)finish(points,points/20+'/5 oikein');else next();
+      });
+      if(!math)cells.forEach((c,i)=>c.style.background='hsl('+(180+round*32)+' 75% '+(i===odd?66-round*4:38)+'%)');
+    }
+    next();
+  }else if(id==='react'){
+    let green=false;
+    const [b]=grid(1,['Odota…'],()=>finish(green?max(1,1500-elapsed()):0,green?elapsed()+' ms':'Liian aikaisin'));
+    b.style.background='#9d2b54';
+    timer=setTimeout(()=>{green=true;b.style.background='#087955';b.textContent='NYT!';start=performance.now()},1200+random(2500));
+  }else if(id==='order'||id==='hit'){
+    const order=id==='order',numbers=shuffle(range(16)),total=order?16:10;
+    let target=random(16);
+    const cells=grid(4,numbers.map(i=>order?i+1:''),(i,b)=>{
+      if(order?numbers[i]!==round:i!==target){start-=500;return}
+      if(order)b.disabled=true;
+      if(++round===total)return finish(max(1,3000-floor(elapsed()/10)),(elapsed()/1000).toFixed(1)+' s');
+      target=(target+1+random(15))%16;show();
+    });
+    function show(){
+      status.textContent=(order?'Seuraava numero '+(round+1):round+'/10')+' · Virhe +0,5 s';
+      if(!order)cells.forEach((c,i)=>{c.textContent=i===target?'◆':'';c.classList.toggle('face',i===target)});
+    }
+    show();
+  }else if(id==='echo'){
+    const code=[];let pos;
+    const cells=grid(3,[1,2,3,4,5,6,7,8,9],i=>{
+      if(i+1!==code[pos++])return finish((code.length-1)*10,'Koodi oli '+code.join(' '));
+      status.textContent=pos+'/'+code.length;
+      if(pos===code.length){if(pos===10)finish(100);else show()}
+    });
+    function show(){
+      pos=0;code.push(1+random(9));status.textContent=code.join(' · ');
+      cells.forEach(c=>c.disabled=true);
+      timer=setTimeout(()=>{status.textContent='Toista sarja';cells.forEach(c=>c.disabled=false)},900+code.length*320);
+    }
+    show();
+  }else if(id==='vault'){
+    const traps=shuffle(range(16)).slice(0,3);
+    status.textContent='3 ansaa · 13 timanttia';
+    grid(4,range(16).map(()=>'?'),(i,b)=>{
+      if(traps.includes(i)){b.textContent='✕';return finish(0,'Ansa!')}
+      b.disabled=true;b.textContent='◆';b.classList.add('face');
+      points+=10;status.textContent=points+' p';
+      if(points===130)finish(points);
+    });
+    btn(board,'Lunasta',()=>finish(points)).style.cssText='grid-column:1/-1;aspect-ratio:auto;padding:10px;font-size:16px';
+  }else if(id==='sticks'){
+    let left=17;
+    status.textContent='17 tikkua';
+    const cells=grid(3,[1,2,3],i=>{
+      left-=i+1;
+      if(!left)return finish(100,'Voitit!');
+      const take=1+random(min(3,left));left-=take;
+      status.textContent='Kone otti '+take+' · Jäljellä '+left;
+      if(!left)return finish(0,'Kone voitti');
+      cells.forEach((c,j)=>c.disabled=j>=left);
+    });
+  }else if(id==='duel'){
+    const names=['Kivi','Paperi','Sakset'];let losses=0;
+    status.textContent='0 – 0';
+    grid(3,names,i=>{
+      const j=random(3);
+      if((i-j+3)%3===1)points++;else if(i!==j)losses++;
+      status.textContent='Kone valitsi '+names[j]+' · '+points+' – '+losses;
+      if(max(points,losses)===3)finish(points===3?100-losses*20:0,points===3?'Voitit!':'Kone voitti');
+    });
+  }else if(id==='slide'){
+    const a=[1,2,3,4,5,6,7,8,''];
+    const adjacent=(i,j)=>abs(i%3-j%3)+abs(floor(i/3)-floor(j/3))===1;
+    function move(i){const j=a.indexOf('');[a[i],a[j]]=[a[j],a[i]]}
+    const solved=()=>a.join('')==='12345678'&&a[8]==='';
+    do{for(let k=0;k<36;k++)move(shuffle(range(9).filter(i=>adjacent(i,a.indexOf(''))))[0])}while(solved());
+    status.textContent='Siirtoja 0';
+    const cells=grid(3,a,i=>{
+      if(!adjacent(i,a.indexOf('')))return;
+      move(i);cells.forEach((c,j)=>c.textContent=a[j]);
+      status.textContent='Siirtoja '+(++round);
+      if(solved())finish(max(1,500-round));
+    });
+  }
+  return ()=>{done=true;clearTimeout(timer)};
 }

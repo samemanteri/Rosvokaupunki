@@ -61,15 +61,15 @@ function posePulse(dt) {
   });
 }
 
-function buildPatrol() {
+function buildPatrol(civilPaint=null,panels=null) {
   const root = new T.Group(),
     body = new T.Group(),
     rotor = new T.Group(),
     tailRotor = new T.Group();
-  level.add(root);
+  if(civilPaint===null)level.add(root);
   root.add(body);
   body.add(rotor, tailRotor);
-  const blue = 0x155299,
+  const blue = panels?null:civilPaint??0x155299,
     white = 0xe6edf2,
     ink = 0x152637,
     windowTint = 0x203e52,
@@ -77,8 +77,9 @@ function buildPatrol() {
   const part = (geom, color, x, y, z, parent = body, lit = false) => {
     const mat = lit
       ? new T.MeshBasicMaterial({ color: col(color) })
-      : new T.MeshPhongMaterial({ color: col(color), shininess: 54, specular: 0x303542 });
+      : new T.MeshPhongMaterial({ color: col(color??civilPaint), shininess: 54, specular: 0x303542 });
     const m = mesh(geom, mat, parent, !lit);
+    if(color===null)panels.push(m);
     m.position.set(x, y, z);
     return m;
   };
@@ -111,12 +112,12 @@ function buildPatrol() {
   strut([0, -0.33, -2.74], [0, 0.6, -2.77], 0.048, white);
   strut([0, 0.6, -2.77], [0, 1.2, -1.6], 0.048, white);
   const sign = canvas(256, 64);
-  sign.fillStyle = '#155299';
+  sign.fillStyle = civilPaint===null?'#155299':'#182d39';
   sign.fillRect(0, 0, 256, 64);
   sign.font = 'bold 54px Segoe UI';
   sign.fillStyle = 'white';
   sign.textAlign = 'center';
-  sign.fillText('POLIISI', 128, 51);
+  sign.fillText(civilPaint===null?'POLIISI':'AERO', 128, 51);
   const label = new T.MeshBasicMaterial({ map: texture(sign) });
   const lights = [];
   for (const k of [-1, 1]) {
@@ -132,7 +133,7 @@ function buildPatrol() {
     text.position.set(k * 1.403, -0.37, 0.42);
     for (let n = 0; n < 6; n++)
       cube(k * 1.16, -0.73, -1.22 + n * 0.43, 0.19, 0.16, 0.41, n % 2 ? white : blue);
-    lights.push(cube(k * 0.87, 0.91, -1.21, 0.32, 0.17, 0.36, 0x24adff, body, true));
+    lights.push(cube(k * 0.87, 0.91, -1.21, 0.32, 0.17, 0.36, civilPaint===null?0x24adff:yellow, body, true));
   }
   cube(0, -0.63, -2.63, 0.58, 0.18, 0.16, 0xfff3ab, body, true);
   for (const s of [-1, 1]) {
@@ -150,6 +151,7 @@ function buildPatrol() {
     cube(6.14, 0, 0, 0.32, 0.064, 0.24, yellow, group);
   }
   for (let i = 0; i < 3; i++) cube(0, 0, 0, 0.052, 1.96, 0.102, ink, tailRotor).rotation.x = (i * PI) / 3;
+  if(civilPaint!==null)return {root,body,rotor,tailRotor};
   const orb = part(new T.SphereGeometry(0.25, 14, 12), 0x6bffef, 0, 0, 0, level, true);
   const flash = part(new T.IcosahedronGeometry(1, 1), 0x7affff, 0, 0, 0, level, true);
   flash.material.wireframe = true;
@@ -220,7 +222,8 @@ function dispatch(dt) {
     f.mode = 'fly';
     f.time = 0;
     f.dest = chooseHover();
-    f.root.position.copy(f.dest);
+    const x=player.x-100*sin(cam.yaw),y=player.y-100*cos(cam.yaw);
+    f.root.position.set(x,max(f.dest.y+26,airGround(x,y)+14),-y);
     f.velocity.set(0, 0, 0);
     f.root.visible = true;
     f.cool = 0;
@@ -246,8 +249,11 @@ function dispatch(dt) {
     }
     const velocity = f.dest.clone().sub(p).multiplyScalar(1.65).clampLength(0, 31);
     f.velocity.lerp(velocity, damp(3, dt));
-    p.addScaledVector(f.velocity, dt);
-    p.y = max(p.y, airGround(p.x, -p.z) + 4);
+    const nx=p.x+f.velocity.x*dt,nz=p.z+f.velocity.z*dt;
+    const clearance=airGround(nx,-nz)+4;
+    if(clearance<=p.y+15*dt){
+      p.x=nx;p.z=nz;p.y=max(clearance,p.y+f.velocity.y*dt);
+    }else p.y+=15*dt;
     if (f.time < 8 && hypot(player.x - p.x, player.y + p.z) < 38) lastSeen = clock;
     const course = atan2(player.x - p.x, player.y + p.z);
     f.root.rotation.y = turn(f.root.rotation.y, -course + 0.72 + 0.26 * sin(clock * 0.65), damp(4, dt));

@@ -232,7 +232,39 @@ function mapPaint(c, res, mini, cx = 0, cy = 0, extent = 1200) {
   }
 }
 let paintNear;
+// Half-metre cells. Roads cut dry corridors through the same mask used by the shader.
+function shoreMask(){
+ const n=2400,c=canvas(n);
+ c.setTransform(2,0,0,-2,n/2,n/2);
+ c.fillStyle='#fff';
+ for(const ring of world.water){
+   c.beginPath();
+   for(const [x,y] of ring)c.lineTo(x,y);
+   c.fill('evenodd');
+ }
+ c.lineCap=c.lineJoin='round';
+ for(const [type,,g] of world.streets)canvasLine(c,g,roadWidth(type)+4.8,'#000');
+ const pixels=c.getImageData(0,0,n,n),a=pixels.data,d=new Uint8Array(n*n);
+ for(let i=0;i<d.length;i++)d[i]=a[4*i]>127?9:0;
+ for(let i=n+1;i<d.length;i++)if(d[i])d[i]=min(d[i],1+d[i-1],1+d[i-n]);
+ for(let i=d.length-n-2;i>=0;i--)if(d[i])d[i]=min(d[i],1+d[i+1],1+d[i+n]);
+ for(let i=0;i<d.length;i++){
+   a[4*i]=min(255,32*d[i]);a[4*i+3]=255;
+ }
+ c.putImageData(pixels,0,0);
+ level.userData.depth=d;
+ const tex=texture(c);tex.encoding=T.LinearEncoding;
+ return tex;
+}
+function lakeDepth(x,y){
+ const d=level?.userData.depth;
+ if(!d||abs(x)>598||abs(y)>598)return 0;
+ const u=1199.5+2*x,v=1199.5-2*y,i=floor(u)+2400*floor(v),t=u-floor(u);
+ const cells=mix(mix(d[i],d[i+1],t),mix(d[i+2400],d[i+2401],t),v-floor(v));
+ return min(1.19,cells*.19);
+}
 function surface() {
+  const shore=shoreMask(),wave=level.userData.wave=new T.Vector4();
   const ctx = canvas(2048);
   const saved = rand;
   rand = prng(351);
@@ -286,6 +318,7 @@ function surface() {
   tex.encoding = T.LinearEncoding;
   const m = new T.MeshPhongMaterial({ map: texture(ctx), specular: 0x040505, shininess: 15 });
   m.userData.detail = tex;
+  m.userData.shore=shore;
   const hi = canvas(2048),
     center = new T.Vector2(10000, 10000),
     near = texture(hi);
@@ -300,12 +333,14 @@ function surface() {
     near.needsUpdate = true;
   };
   m.onBeforeCompile = (s) => {
+    s.uniforms.shore={value:shore};
+    s.uniforms.wave={value:wave};
     s.uniforms.scans={value:scannedGround.slice(0,4)};
     s.uniforms.grit = { value: tex };
     s.uniforms.sharp = { value: near };
     s.uniforms.origin = { value: center };
     s.fragmentShader =
-      'uniform sampler2D scans[4];uniform sampler2D grit;uniform sampler2D sharp;uniform vec2 origin;\n' +
+      'uniform sampler2D shore;uniform vec4 wave;uniform sampler2D scans[4];uniform sampler2D grit;uniform sampler2D sharp;uniform vec2 origin;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -332,7 +367,18 @@ function surface() {
  vec3 road=mix(base*paving,asphalt*asphalt*.53*(1.+variation*.16),tar*.81);
  float dirt=smoothstep(.055,.19,base.r-base.b)*smoothstep(.085,.18,base.r)*(1.-lawn);
  road=mix(road,base*gravel*vec3(1.97,2.52,3.2),dirt*.92);
- diffuseColor.rgb=mix(road,greens*greens*meadow*.94,lawn);`,
+ diffuseColor.rgb=mix(road,greens*greens*meadow*.94,lawn);
+ float depth=texture2D(shore,vUv).r;
+ if(depth>0.){
+   vec2 pos=groundUV-600.;
+   float time=wave.z;
+   float ring=distance(pos,wave.xy);
+   float ripples=sin(pos.y*5.+sin(pos.x*3.+time)+time*1.6)+sin(pos.x*2.-pos.y*7.+time);
+   float wake=wave.w*exp(-ring*.88)*sin(ring*14.-time*6.);
+   vec3 lake=mix(vec3(.09,.43,.42),vec3(.012,.13,.22),depth);
+   lake+=vec3(.38,.57,.65)*(.12+.07*ripples+.35*wake+.58*smoothstep(1.81,2.,ripples));
+   diffuseColor.rgb=mix(diffuseColor.rgb,lake,smoothstep(.0,.13,depth));
+ }`,
       );
   };
   const g = new T.PlaneGeometry(1200, 1200, 300, 300);

@@ -1,14 +1,71 @@
 const normalSlot = 'rosvokaupunki.v2', testSlot = normalSlot + '.test';
-const testMode = (() => {
-  try { return sessionStorage.getItem(testSlot) === 'on' && !!validateSave(read(testSlot)); }
-  catch { return false; }
-})();
-const SLOT = testMode ? testSlot : normalSlot;
+const vipSlot=normalSlot+'.vip', comboSlot=normalSlot+'.test-vip';
+function modeEnabled(slot){
+  try{return sessionStorage.getItem(slot)==='on' && !!validateSave(read(slot))}
+  catch{return false}
+}
+const testMode=modeEnabled(testSlot), vipMode=modeEnabled(vipSlot);
+const SLOT=testMode&&vipMode?comboSlot:testMode?testSlot:vipMode?vipSlot:normalSlot;
+function toggleMode(slot,active){
+  if(!saveGame())throw Error();
+  if(active){
+    sessionStorage.removeItem(slot);
+  }else{
+    // Keep individual saves independent even when joining from the other mode.
+    function seed(target,source){
+      if(validateSave(read(target)))return;
+      const data=read(source), map=read(source+'.map');
+      if(!validateSave(data)||(map&&!store(target+'.map',map))||!store(target,data))throw Error();
+    }
+    seed(slot,normalSlot);
+    if(testMode||vipMode)seed(comboSlot,SLOT);
+    sessionStorage.setItem(slot,'on');
+  }
+  restoring=true;
+  location.reload();
+}
+$('vip-code').hidden=vipMode;
+$('vip-code').required=!vipMode;
+if(vipMode)$('vip-switch').textContent=testMode?'Poista VIP · jatka testitilassa':'Palaa tavalliseen peliin';
+$('vip-form').onsubmit=async e=>{
+  e.preventDefault();
+  const button=$('vip-switch'),code=$('vip-code'),note=$('vip-note');
+  if(button.disabled||!paused||$('guide').hidden)return;
+  button.disabled=true;
+  try{
+    if(!vipMode){
+      const bytes=new TextEncoder().encode(code.value);
+      code.value='';
+      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      if(Array.from(digest,n=>n.toString(16).padStart(2,'0')).join('')!=='66c08a283a1d52f99b4baf87195743cebcea889524d667f144e4ee0808428a04'){
+        note.textContent='Väärä VIP-koodi. Yritä uudelleen.';code.focus();return;
+      }
+    }
+    if(!paused||$('guide').hidden)return;
+    toggleMode(vipSlot,vipMode);
+  }catch{note.textContent='Vaihto epäonnistui. Tarkista selaimen tallennusoikeus.'}
+  finally{button.disabled=false}
+};
+function unlockVip(){
+  for(const m of vipModels){
+    if(!Object.hasOwn(property.collection,m.id)){
+      property.collection[m.id]=m.paint;
+      property.finishes[m.id]=m.finish||0;
+    }
+    if(!m.craft&&!Object.hasOwn(property.vehicles,m.kind)){
+      property.activeRide[m.kind]=m.id;
+      property.vehicles[m.kind]=property.collection[m.id];
+      property.wear[m.kind]=newRideCondition();
+    }
+  }
+  for(const id of ['infinity',...capeRack.map(m=>m.id)])if(!book.clothes.includes(id))book.clothes.push(id);
+}
 const testForm = $('test-form'), testCode = $('test-code'), testNote = $('test-note');
 testCode.hidden = testMode;
 testCode.required = !testMode;
-$('test-switch').textContent = testMode ? 'Palaa tavalliseen peliin' : 'Avaa testaustila';
-$('test-badge').hidden = !testMode;
+$('test-switch').textContent = testMode ? (vipMode?'Poista testitila · jatka VIP-tilassa':'Palaa tavalliseen peliin') : 'Avaa testaustila';
+$('test-badge').hidden = !testMode&&!vipMode;
+if(vipMode)$('test-badge').textContent=testMode?'◆ VIP + TESTI':'◆ VIP';
 testForm.onsubmit = async e => {
   e.preventDefault();
   const button = $('test-switch');
@@ -27,17 +84,7 @@ testForm.onsubmit = async e => {
       }
     }
     if (!paused || $('guide').hidden) return;
-    if (!saveGame() && !testMode) throw Error();
-    if (testMode) sessionStorage.removeItem(testSlot);
-    else {
-      if (!validateSave(read(testSlot))) {
-        if (!world.h && !store(testSlot+'.map',world)) throw Error();
-        if (!store(testSlot,snapshot())) throw Error();
-      }
-      sessionStorage.setItem(testSlot,'on');
-    }
-    restoring = true;
-    location.reload();
+    toggleMode(testSlot,testMode);
   } catch {
     testNote.textContent='Vaihto epäonnistui. Tarkista selaimen tallennusoikeus.';
   } finally { button.disabled=false; }
@@ -63,6 +110,7 @@ function read(k) {
 function saveGame() {
   if (!ready || restoring) return;
   const c = player.inCar;
+  rememberParking();
   const data = {
     v: 2,
     city: world.name,
@@ -73,12 +121,17 @@ function saveGame() {
     heading: player.heading,
     money: testMode ? 150 : player.money,
     wanted: player.wanted,
+    phoneCases,
+    punchHits: player.punchHits,
     viewMode: cam.mode,
     yaw: cam.yaw,
     zoom: cam.dist,
     pitch: cam.pitch,
-    car: c ? { paint: c.paint, kind: c.kind, owned: !!c.owned, brokenDoor:c.brokenDoor, alarmLeft:max(0,(c.alarmUntil||0)-clock), ...newRideCondition() } : null,
+    car: c&&!room?.rampRide ? { policeCar:!!c.policeCar,beacons:!!c.beacons,siren:!!c.siren,alt:c.alt,modelId:c.model?.id, paint: c.paint, kind: c.kind, owned: !!c.owned, brokenDoor:c.brokenDoor, alarmLeft:max(0,(c.alarmUntil||0)-clock), ...newRideCondition() } : null,
+    bunker: !!room?.bunker,
+    garage: !!room?.garage,
     door: room?.b.id ?? null,
+    shopId: room?.shopId,
     market: !!room?.market,
     storey: (layoutNow()?.penthouse ? 3 : 1) + Number(!!layoutNow()?.upper),
     property,
@@ -87,7 +140,7 @@ function saveGame() {
     at: Date.now(),
   };
   const ok = store(SLOT, data);
-  if (ok && !testMode) store('rosvo_money', player.money);
+  if (ok && SLOT===normalSlot) store('rosvo_money', player.money);
   $('status').textContent = ok ? '✓  Tallennettu' : 'Tallennus estetty';
   return ok;
 }
@@ -122,6 +175,7 @@ function disposeGroup(group) {
     drop(o.geometry);
     for (const m of [].concat(o.material)) {
       if (m.map !== blobTex) drop(m.map);
+      drop(m.userData.shore);
       drop(m.userData.detail);
       drop(m.userData.near);
       drop(m);
@@ -145,7 +199,35 @@ function spawnPoint() {
   }
   return { x: 0, y: 0, heading: 0 };
 }
-function populate() {
+function streetModel(c,id) {
+  const model=allRides.find(m=>m.id===id&&m.kind==='car');
+  if(model){
+    fitRide(c,model);
+    if(model.finish)applyFinish(c,model.finish);
+  }
+  return c;
+}
+function entryLane(s){
+  if(!s?.crossing||!s.car||s.car.kind==='heli')return ()=>false;
+  const dir=s.entrySpeed<0?-1:1,ux=sin(s.heading)*dir,uy=cos(s.heading)*dir;
+  const length=max(16,abs(s.entrySpeed||0)*1.5);
+  return p=>{
+    const x=p.x-s.x,y=p.y-s.y,d=x*ux+y*uy;
+    return d>=-4&&d<=length&&abs(x*uy-y*ux)<4.8;
+  };
+}
+function blocksEntrance(x,y){
+  if(doors.some(d=>hypot(x-d.x,y-d.y)<4.5))return true;
+  return level.userData.lots.some(p=>{
+    const plan=p.door?.plan;
+    if(!plan)return hypot(x-p.x,y-p.y)<10.5;
+    const dx=x-p.x,dy=y-p.y;
+    const side=dy*p.nx-dx*p.ny,front=dx*p.nx+dy*p.ny-plan.d/2;
+    return front>=-2.5&&front<8.5&&(abs(side)<3.6||
+      (plan.villa&&abs(side-plan.w*.305)<4.6));
+  });
+}
+function populate(reserved=()=>false) {
   const near = roads
     .filter((r) => r.len > 8 && r.w > 4.8 && hypot(r.x, r.y) < 490)
     .sort((a, b) => dist(a, player) - dist(b, player));
@@ -154,22 +236,43 @@ function populate() {
       x = player.x + d * cos(a) + 1.2 * sin(a),
       y = player.y - d * sin(a) + 1.2 * cos(a);
     // Never auto-park the starter car on a construction site after a reload.
-    if (level.userData.lots.some((p) => !p.door && hypot(x - p.x, y - p.y) < 10.5)) continue;
+    if (blocksEntrance(x,y)) continue;
     if (!hull(x, y, a) && !cars.some((c) => hypot(x - c.x, y - c.y) < 5)) {
-      vehicle(x, y, a, 'parked', 0x245065);
+      streetModel(vehicle(x, y, a, 'parked', 0x245065),specials[0].id);
       break;
     }
   }
+  // Permanent patrols start on separate streets before commuter traffic is placed.
+  const beats=[];
+  for(const r of near){
+    if(beats.length>=2)break;
+    if(dist(player,r)<22||r.type==='pedestrian'||reserved(r)||blocksEntrance(r.x,r.y)||
+       beats.some(b=>dist(b,r)<34)||cars.some(c=>dist(c,r)<8)||hull(r.x,r.y,r.angle)||lakeDepth(r.x,r.y)>.1)continue;
+    for(const side of [-1,1]){
+      const offset=side*(r.w/2+.92),x=r.x+offset*cos(r.angle),y=r.y-offset*sin(r.angle);
+      if(footBlocked(x,y)||lakeDepth(x,y)>.1||reserved({x,y}))continue;
+      const car=vehicle(r.x,r.y,r.angle,'cop',0xe8ecf1);
+      Object.assign(car,{beat:r,prev:r.a,next:r.b,baseSpeed:7});
+      const officer=spawnPed(x,y,true);
+      Object.assign(officer,{beat:r,heading:r.angle,offset,along:1});
+      beats.push(r);break;
+    }
+  }
+  const trafficCap=34+cars.filter(c=>c.rideId).length;
+  let trafficIndex=0;
   for (let r of near) {
-    if (cars.length >= 34) break;
+    if (cars.length >= trafficCap) break;
     if (
-      dist(r, player) < 13 ||
+      reserved(r) || dist(r, player) < 13 || blocksEntrance(r.x,r.y) ||
       hull(r.x, r.y, r.angle) ||
       cars.some((c) => dist(c, r) < 9) ||
       r.type === 'pedestrian'
     )
       continue;
     const c = vehicle(r.x, r.y, r.angle, 'ai');
+    const i=trafficIndex++;
+    if(i%6===0)streetModel(c,specials[(1+i/6)%specials.length].id);
+    else if(i%2)streetModel(c,fleet[(i*7+Math.floor(i/6))%30].id);
     c.prev = r.a;
     c.next = r.b;
   }
@@ -179,7 +282,7 @@ function populate() {
       let x = r.x + k * (r.w / 2 + 1.15) * cos(r.angle),
         y = r.y - k * (r.w / 2 + 1.15) * sin(r.angle);
       if (
-        footBlocked(x, y) ||
+        reserved({x,y}) || footBlocked(x, y) ||
         hypot(x - player.x, y - player.y) < 5 ||
         peds.some((p) => hypot(p.x - x, p.y - y) < 5)
       )
@@ -204,7 +307,9 @@ function mount(data, s = null) {
     start,
     rand,
     paintNear,
+    cars,
   };
+  cars=[];
   level = new T.Group();
   scene.add(level);
   world = data;
@@ -228,12 +333,12 @@ function mount(data, s = null) {
     plantParks();
     if (s?.crossing) {
       districtEntry(s);
-      if (s.car && hull(s.x, s.y, s.heading)) throw Error('Ei turvallista tietä');
+      if (s.car && s.car.kind!=='heli' && hull(s.x, s.y, s.heading,s.car.kind==='bike',trailModel(s.car.modelId))) throw Error('Ei turvallista tietä');
     }
     if (blocked(start.x, start.y)) throw Error('Ei turvallista lähtöpaikkaa');
   } catch (e) {
     disposeGroup(level);
-    ({ level, world, roads, edges, grid, groundGrid, buildings, doors, minimap, start, rand, paintNear } =
+    ({ level, world, roads, edges, grid, groundGrid, buildings, doors, minimap, start, rand, paintNear, cars } =
       old);
     throw e;
   }
@@ -245,30 +350,36 @@ function mount(data, s = null) {
   guide = null;
   level.add(player.group);
   if (old.level) disposeGroup(old.level);
-  cars = [];
   peds = [];
   stopMotion();
   player.inCar = null;
   alertTime = 0;
   lastSeen = clock;
   Object.assign(player, start);
+  const craft=allRides.find(m=>m.craft&&m.id===s?.car?.modelId&&Object.hasOwn(property.collection,m.id));
+  const altitude=craft?.air&&Number.isFinite(s.car.alt)?clamp(s.car.alt,0,110):0;
   const owned =
     s?.car?.owned && ['car', 'bike'].includes(s.car.kind) && Object.hasOwn(property.vehicles, s.car.kind);
   if (
     s &&
     s.door == null &&
     !book.jailTime &&
-    !blocked(s.x, s.y) &&
-    (!s.car || !hull(s.x, s.y, s.heading, owned && s.car.kind === 'bike'))
+    (craft?craftClear(craft,s.x,s.y,s.heading,altitude):!blocked(s.x,s.y)&&
+      (!s.car||!hull(s.x,s.y,s.heading,owned&&s.car.kind==='bike',trailModel(s.car.modelId))))
   ) {
     player.x = s.x;
     player.y = s.y;
     player.heading = s.heading;
-    if (s.car)
+    if(craft){
+      player.inCar=makeCraft(craft,s.x,s.y,s.heading,property.collection[craft.id]);
+      player.inCar.alt=altitude;
+    }else if (s.car)
       player.inCar = owned
         ? ownedRide(s.car.kind, s.x, s.y, s.heading, 'player')
-        : vehicle(s.x, s.y, s.heading, 'player', validPaint(s.car.paint) ? s.car.paint : paints[0]);
+        : vehicle(s.x, s.y, s.heading, s.car.policeCar===true?'cop':'player', validPaint(s.car.paint) ? s.car.paint : paints[0]);
   }
+  if(player.inCar?.policeCar&&!owned)Object.assign(player.inCar,{ctrl:'player',beacons:s.car.beacons===true,siren:s.car.siren===true});
+  else if(player.inCar&&!craft&&!owned)streetModel(player.inCar,s.car.modelId);
   if(player.inCar&&!owned&&[1,-1].includes(s?.car?.brokenDoor)){
     breakGameDoor(player.inCar,s.car.brokenDoor,Number.isFinite(s.car.alarmLeft)?clamp(s.car.alarmLeft,0,12):0);
   }
@@ -280,6 +391,7 @@ function mount(data, s = null) {
   const door =
     book.jailTime > 0
       ? level.userData.civic.find((d) => d.civic === 'prison')
+      : s?.shopId ? level.userData.shops.find(d=>d.shopId===s.shopId)
       : s?.door != null && doors.find((d) => d.b.id === s.door);
   if (!door) book.jailTime = 0;
   if (door) {
@@ -287,7 +399,8 @@ function mount(data, s = null) {
     player.y = door.y;
     player.heading = door.angle;
   }
-  populate();
+  restoreParking();
+  populate(entryLane(s));
   paintNear(player.x, player.y);
   lastMap = -1;
   $('locname').textContent = world.name;
@@ -300,7 +413,8 @@ function mount(data, s = null) {
     book.streak = 0;
   }
   mountProgress();
-  if (door) interior(door, s);
+  const garageLot=s?.garage&&door?.plan?.villa&&level.userData.lots.find(p=>p.door===door);
+  if (door) interior(garageLot?{...garageDoor(garageLot),name:s.bunker?'Jättihalli':'Autotalli',bunker:!!s.bunker&&lotDeed(garageLot).dig===3}:door, s);
   else if (s && !s.crossing) resumeDispute();
   // Publish a fully placed character even before the first animation frame.
   if (!player.inCar) pose(player, 0, 0);
@@ -376,26 +490,61 @@ const districtOrder=[
 ];
 function neighbour(dx,dy){
   const i=districtOrder.indexOf(presets.indexOf(world));
-  if(i<0||i%districtCols+dx<0||i%districtCols+dx>=districtCols)return null;
-  return presets[districtOrder[i+dx-districtCols*dy]]||null;
+  if(i<0)return null;
+  // Continue around the same row or column, skipping unoccupied corners.
+  const col=i%districtCols,row=floor(i/districtCols);
+  for(let n=1;n<(dx?districtCols:districtRows);n++){
+    const x=(col+dx*n+districtCols)%districtCols;
+    const y=(row-dy*n+districtRows)%districtRows;
+    const id=districtOrder[y*districtCols+x];
+    if(id!=null)return presets[id];
+  }
+  return null;
 }
 
 function districtEntry(s) {
-  const {dx, dy, offset} = s.crossing;
-  let best = Infinity, entry = start;
-  for (const r of roads) {
-    if (r.type === 'pedestrian' || r.w < 4 || r.len < 4) continue;
-    const {x,y} = r;
-    if (max(abs(x),abs(y)) > 458) continue;
-    const dot = dx * sin(r.angle) + dy * cos(r.angle);
-    const score = abs((dx ? y : x) - offset) + (458 + dx*x + dy*y) * 1.5 - 55*abs(dot);
-    if (score >= best) continue;
-    const heading = r.angle + (dot < 0 ? PI : 0);
-    if ([0, 2, 4, 6, 8].some(d => hull(x + sin(heading)*d, y + cos(heading)*d, heading))) continue;
-    best = score;
-    entry = {x,y,heading};
+  const {dx,dy,offset,speed=0,heading=0,yaw=heading}=s.crossing;
+  const bike=s.car?.kind==='bike';
+  if(s.car?.kind==='heli'){
+    const model=allRides.find(m=>m.id===s.car.modelId);
+    for(let d=450;d>=0;d-=10){
+      const x=dx?-dx*d:clamp(offset,-450,450),y=dy?-dy*d:clamp(offset,-450,450);
+      if(model&&craftClear(model,x,y,heading,s.car.alt)){
+        Object.assign(s,{x,y,heading,yaw,entrySpeed:speed});return;
+      }
+    }
+    throw Error('Ei vapaata lentoreittiä');
   }
-  Object.assign(s, entry, {yaw: entry.heading});
+  const parked=Object.values(property.streetParking||{}).filter(p=>p.lat===world.lat&&p.lon===world.lon);
+  let best=Infinity,entry=start;
+  for(const r of roads){
+    if(r.type==='pedestrian'||r.w<4||r.len<4)continue;
+    const dot=dx*sin(r.angle)+dy*cos(r.angle);
+    const a=r.angle+(dot<0?PI:0),ux=sin(a),uy=cos(a);
+    // Sample long streets near their incoming end as well as the midpoint.
+    const along=dx*r.x+dy*r.y;
+    const edgeShift=clamp((along+454)/max(.01,abs(dot)),2-r.len/2,r.len/2-2);
+    for(const shift of [edgeShift,r.len/2-2,0]){
+      const x=r.x-ux*shift,y=r.y-uy*shift;
+      if(max(abs(x),abs(y))>458)continue;
+      const base=abs((dx?y:x)-offset)+(458+dx*x+dy*y)*1.5+130*(1-abs(dot));
+      if(base>=best)continue;
+      let clear=0;
+      for(;clear<=min(150,max(10,abs(speed)*1.2));clear+=2){
+        const u=x+ux*clear,v=y+uy*clear;
+        if(hull(u,v,a,bike,trailModel(s.car?.modelId))||lakeDepth(u,v)>.18||parked.some(p=>hypot(p.x-u,p.y-v)<5))break;
+      }
+      if(clear<10)continue;
+      const safe=min(abs(speed),max(9,(clear-2)/1.2));
+      const score=base+(abs(speed)-safe)*3;
+      if(score>=best)continue;
+      best=score;
+      const facing=a+(speed<0?PI:0);
+      entry={x,y,heading:facing,entrySpeed:Math.sign(speed)*safe};
+    }
+  }
+  if(best===Infinity)throw Error('Ei vapaata tulotietä');
+  Object.assign(s,entry,{yaw:entry.heading+yaw-heading});
 }
 function crossDistrict() {
   const dx = abs(player.x) >= abs(player.y) ? Math.sign(player.x) : 0;
@@ -403,13 +552,22 @@ function crossDistrict() {
   const target = neighbour(dx, dy);
   if (!target) return false;
   edgeReady = false;
-  if (!permitTravel()) { release(); return true; }
+  waitingForJob=!!(inCustody()||book.work);
+  if(waitingForJob){
+    if(player.inCar)player.inCar.speed=0;
+    toast('Päätä keikka tai suorita tuomio ennen rajanylitystä.');
+    return true;
+  }
+  rememberParking();
   const car = player.inCar, held = {...keys};
-  const s = {crossing: {dx, dy, offset: dx ? player.y : player.x}, zoom: cam.dist, pitch: cam.pitch,
-    car: car && {kind: car.kind, owned: !!car.owned, paint: car.paint,brokenDoor:car.brokenDoor,alarmLeft:max(0,(car.alarmUntil||0)-clock)}};
+  const s = {crossing: {dx, dy, offset: dx ? player.y : player.x,speed:car?.speed??0,heading:player.heading,yaw:cam.yaw}, zoom: cam.dist, pitch: cam.pitch,
+    car: car && {policeCar:!!car.policeCar,beacons:!!car.beacons,siren:!!car.siren,alt:car.alt,modelId:car.model?.id,kind: car.kind, owned: !!car.owned, paint: car.paint,brokenDoor:car.brokenDoor,alarmLeft:max(0,(car.alarmUntil||0)-clock)}};
   try {
     mount(target, s);
-    if (player.inCar) player.inCar.speed = clamp(car.speed, 0, 10);
+    if(player.inCar){
+      player.inCar.speed=s.entrySpeed??0;
+      if(car.model?.air)player.inCar.climb=car.climb;
+    }
     Object.assign(keys, held);
     edgeReady = true;
     toast('Saavuit · ' + target.name);

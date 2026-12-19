@@ -345,3 +345,118 @@ K → Vaatekauppa → Asut → Juhlapuku. Puku maksaa 120 €. Pääväriä voi 
 Asut-välilehdellä on 50 kokonaisuutta. Hae nimellä tai teemalla (kaupunki, urheilu, luonto, talvi, työ, juhla, teema). Osto avaa koko asun. Yksittäiset vaatteet ostetaan erikseen. Vaihda yläosan väriä sovituksessa ja palauta vanha yhdistelmä valitsemalla Oma perusasu.
 Lisäksi kymmenen Michael Jacksonin tyylistä lava-asua. Hae Asut-välilehdellä MJ. Yhteensä 60 asua.
 Kahdeksan merirosvoasua löydät haulla One Piece tai merirosvo. Yhteensä 68 asua.
+
+## Ajoneuvokauppa
+Avaa K → Ajoneuvokauppa. Valikoimassa on 30 autoa ja 20 moottoripyörää sekä alkuperäiset perusmallit. Valitse ryhmä, pyöritä ajoneuvoa vetämällä ja valitse väri ennen ostoa. Prosentit kertovat eron oman ajoneuvoluokan perusmalliin. Palaa ulos jalan, valitse Omistetut ja Kutsu viereen. Paina E. Yksi auto ja yksi pyörä voi olla käytössä kerrallaan. Saman luokan edellinen ajoneuvo säilyy kokoelmassa.
+
+## Erikoisautot ja maalipinnat
+
+Avaa K → Ajoneuvokauppa ja valitse Erikoisautot. Rantakirppu maksaa 150 €, joten alkuraha riittää siihen. Pyöritä esikatselua nuolilla ja valitse maalipinta. Värinvalitsin palauttaa tavallisen maalauksen. Oman auton maalipinnan voi vaihtaa maksutta valitsemalla auton ja painamalla ulkona jalan Kutsu viereen. Valinta tallentuu autokohtaisesti. Maalipinnat toimivat myös vanhoissa autoissa.
+
+Selainkoe käynnistyy komennolla node tools/special.cjs.
+Ulkona jalan paina Osta ja kutsu, niin ajoneuvo ilmestyy viereesi. Osta talliin jättää sen kokoelmaan. Aiemmin ostetut löytyvät suodattimella Omistetut.
+Autokauppa näyttää vakioauton huippunopeuden tasaisella. Moottoriviritys nostaa sitä 20 %. L vaihtaa nopeusrajoittimen ajossa. Testi on node tools/speed.cjs.
+
+## Rannat ja liikkeet
+
+Kävele veteen. Hahmo vaihtaa kahlaamisesta uintiin automaattisesti. Shift nopeuttaa uintia. Ajoneuvo hidastuu rantavedessä ja pysähtyy ennen syvää vettä. Peruuta takaisin S-näppäimellä. Tiet ja sillat pysyvät ajettavina.
+
+Mene liikekyltin alla olevalle vihreällä merkitylle lasiovelle ja paina F. T avaa kassalla valikon, F ulko-ovella vie kadulle. Liikkeet käyttävät yhteistä sisätilapohjaa ja jaettuja valikoimia. Testi on node tools/shore.cjs.
+
+## Vesi ja ilma
+
+Paina K ja avaa Ajoneuvokauppa. Valitse Vesi ja ilma tai yksi neljästä ajoneuvotyypistä. Kussakin on 10 mallia. Valitse väri ja Osta ja lähde. Omistetut-valikosta voit lähteä uudelleen ilman maksua. Lähtö edellyttää, että olet ulkona jalan ilman etsintää tai työtehtävää. Jos kaupungissa ei ole tarpeeksi vettä, kokeile Hallalaa.
+
+W ja S säätävät vauhtia, A ja D kääntävät. Veneellä, jahdilla ja vesiskootterilla välilyönti jarruttaa. Helikopterilla välilyönti nostaa ja Shift laskee. E vie kyytiin ja ulos pysähdyttyäsi. Laskeudu ensin avoimelle kuivalle paikalle. F2 vaihtaa näkymää. Yksi saman tyypin ajoneuvo voi olla kerrallaan maailmassa. Omistus ja käytössä oleva malli tallentuvat selaimeen.
+
+Selainkoe on node tools/craft.cjs.
+
+## Pihapuoti
+
+Avaa K → Pihapuoti sen kaupungin alueella, jossa olet rakentanut talon omalle tontille. Valitse talo, vapaa paikka ja tuote. Voit pyörittää 3D-esikatselua hiirellä. Käännä 90° muuttaa esineen suuntaa pihalla. Vahvista ostos tai uusi suunta. Varatusta paikasta voit myydä esineen puolella hinnalla, pyöristettynä alaspäin. Käy pihassa vie talolle ulkoa jalan. Tavarat ovat koristeita ja säilyvät tonttikohtaisesti. Selainkoe on node tools/yard.cjs.
+
+## Omat autot
+
+Ensimmäisen auto-ostoksen jälkeen K → Omat autot näyttää ostamasi mallit. Voit omistaa yhden auton kustakin mallista. Kutsu viereen siirtää kyseisen auton maksutta luoksesi. Muut omat autot jäävät paikoilleen. Kadulle pysäköidyt autot palautuvat tallennuksesta, jos paikka on vapaa. Jos paikka on estynyt, voit kutsua auton uudelleen. Oma auto avautuu E-näppäimellä ilman hälytystä. Liikenteen samannäköiset autot eivät kuulu sinulle. Selainkoe on node tools/ownership.cjs.
+
+## Luksusvärit
+
+Valitse K → Ajoneuvokauppa → ajoneuvo ja avaa maalipintavalikko väriruudun vierestä. Luksusvärit-ryhmässä on 13 maksutonta sävyä. Käännä esikatselua nähdäksesi heijastukset. Valinta tallentuu ostettaessa tai kun kutsut omistamasi ajoneuvon tai lähdet sillä liikkeelle kaupan kautta. Väriruutu palauttaa tavallisen maalipinnan. Selainkoe on node tools/luxury.cjs.
+
+## VIP-ajoneuvot
+
+Avaa K → VIP · Kulta ja timantit. Kahdeksassa mallissa on erilliset kultasomisteet ja hiotut timantit, jotka säilyvät myös värinvaihdossa. Ostokset maksetaan pelirahalla. Löydät ajoneuvot myös ajoneuvokaupan VIP- ja Omistetut-valikoista. Selainkoe on node tools/vip.cjs.
+
+## Hakker VIP 156
+
+K → VIP → Hakker VIP 156 maksaa 6 156 pelieuroa. Huippunopeus on 390 km/h myös moottorivirityksellä. L kytkee nopeusrajoittimen. Paina kadulla hitaassa vauhdissa Q, niin automaattikuski seuraa katuja. Se suosii risteyksissä opastuskohteen suuntaa ja pysähtyy esteisiin tai tien loppuun. Se ei laske koko reittiä. Q pysäyttää automaattiajon. WASD, nuolet ja välilyönti palauttavat käsiohjauksen. Testit ovat node tools/hakker.cjs ja node tools/speed.cjs.
+
+## Infinity
+
+Avaa K → Vaatekauppa → Asut ja valitse ∞ Infinity. Puku maksaa 99 999 pelieuroa. Kruunu, kultakoristeet, timantit ja neonmerkit kuuluvat samaan kokonaisuuteen. Pääväriä voi vaihtaa maksutta. Selainkoe on node tools/infinity.cjs.
+
+## Infinity-auto
+
+K → VIP → ∞ Infinity. Auto maksaa 99 999 pelieuroa ja sen huippunopeus on 500 km/h. Moottoriviritys parantaa kiihtyvyyttä, mutta huippunopeus pysyy samana. Puku ja auto ostetaan erikseen. Testit ovat node tools/speed.cjs ja node tools/infinity-car.cjs.
+Infinity-puvun viitta tulee automaattisesti mukana. Viitta liikkuu vauhdin mukaan ja piiloutuu uidessa ja ajoneuvossa.
+
+## Viitat
+
+K → Vaatekauppa → Viitat. Valitse 12 viitasta, vaihda pääväri ja vahvista ostos. Jo ostetun viitan voi pukea ja värjätä uudelleen maksutta. Ensimmäinen valinta riisuu erillisen viitan tai palauttaa Infinity-puvun oman viitan. Reppu piilotetaan viitan alle. Selainkoe on node tools/capes.cjs.
+
+## VIP-tila
+
+Paina Esc tai napsauta kysymysmerkkiä. Avaa VIP-tila, anna koodi ja valitse Avaa VIP-tila. Tila avaa VIP-ajoneuvot, Infinity-puvun ja viitat. K → VIP vie ajoneuvoihin ja K → Vaatekauppa asuihin. Tavallinen rahankäyttö jatkuu. Ensimmäinen VIP-peli alkaa tavallisen pelin kopiosta ja tallentuu erikseen selaimeen. Voit palata tavalliseen peliin samasta valikosta. Jos suljet välilehden, avaa VIP-tila uudelleen koodilla. Voit avata myös testaustilan missä järjestyksessä tahansa. Kun molemmat ovat päällä, näet tunnuksen VIP + TESTI ja saat rajattomasti rahaa. Yhdistelmä alkaa nykyisen pelin kopiosta ja tallentuu erikseen. Kumman tahansa tilan voi sulkea erikseen Esc-valikosta.
+
+## VIP-kartano Infinity
+VIP-tilassa Kultalan neljäs tontti ja kalustettu kartano kuuluvat sinulle maksutta. Paina K ja valitse VIP-kartano, kun etsintä on päättynyt. F3 avaa hissin. Täysin varusteltu studio ja 13 pihavarustetta ovat valmiina. Muutokset tallentuvat VIP-peliin.
+
+Infinity Moto löytyy ulkona jalan valikosta K → VIP → ∞ Infinity Moto. Hinta 49 999 €, VIP-tilassa maksuton. Kutsu viereen ja nouse kyytiin E-näppäimellä.
+
+Infinity Sky löytyy ulkona jalan valikosta K → VIP → ∞ Infinity Sky · Helikopteri. Hinta 79 999 €, VIP-tilassa maksuton. Välilyönti nostaa, WASD ohjaa ja Shift laskee.
+
+## Kaupungista toiseen ajaminen
+Aja tietä kaupungin reunalle. Seuraava kaupunki ja etäisyys näkyvät yläreunassa. Jatka ajamista valikkoa avaamatta. Ulkoreunat yhdistyvät saman rivin tai sarakkeen vastakkaiseen päähän. Päätä paikallinen keikka ennen rajaa. Peli lataa seuraavan alueen ja etsii vapaan tulotien, joten suunta ja nopeus voivat muuttua.
+
+Parvekkeella voit katsoa koko taloa kävelemällä kaiteelle kasvot ulospäin. Valitse F2-näppäimellä Edestä ja loitonna hiiren rullalla. Silmin-tilassa voit katsella alas kadulle.
+
+## Kartanon autotalli
+Pysäytä oma auto tai moottoripyörä tallin oven eteen ja pysäköi F-näppäimellä. F vie jalkaisin talliin ja takaisin pihalle. E tuo pysäköidyn ajoneuvon pihalle ja sinut kyytiin.
+
+Pysäköi oma auto talliin F-näppäimellä ja kävele talliin F:llä. T avaa maksuttoman koristelun. Pyöritä esikatselua vetämällä ja valitse Tallenna. E ajaa auton ulos.
+Parvekkeen etukaiteella välilyönti hyppää pihalle. Jos alla on este, siirry sivulle.
+
+Autotallin T-valikossa jokaiselle osalle voi valita oman erikoisvärin. Tavallinen värivalitsin palauttaa kyseisen osan yksiväriseksi.
+
+## Neon Arcade
+Mene oman kartanon autotalliin F-näppäimellä. Paina B, vahvista 1 000 000 € ostos, viimeistele kahdella B-painalluksella ja mene alas B:llä. Aiemmin aloitetut rakennukset päivitetään ilman lisämaksua. Pysäköi oma auto ensin F:llä ylätalliin. Tukikohta on yksi 64 × 48 metrin jättihalli. B avaa kaikki 20 paikkaa riveillä A–D. Valitse paikka auton siirtämiseksi. O avaa 15 peliä. Esc sulkee pelit ja F vie takaisin talliin.
+
+Paina jättihallissa T ja valitse valaistus, koristeet ja asu. Valitse Tallenna. Hallin sisustus on tonttikohtainen ja asu pysyy päällä myös ulkona.
+
+T → Sijoita koristeita ja pue mallinuket. Valitse esine tai yksi kuudesta mallinukesta ja napsauta pohjakarttaa. Käännä tarvittaessa 90°. Valitse mallinukelle asu tai kopioi nykyinen vaatetus. Viimeistele valitsemalla Valmis ja Tallenna.
+
+Monista-painikkeella voit sijoittaa useita kopioita karttaa napauttamalla. Lopeta monistus ennen siirtämistä. Halliin mahtuu 77 lisäkopiota alkuperäisten 23 esineen lisäksi. Valmis → Tallenna.
+
+Kävele jättihallissa mallinuken viereen ja paina E vaihtaaksesi asuja sen kanssa. Uusi painallus vaihtaa asut takaisin.
+
+Jättihalli → T → Seinäkoristeet. Valitse yksi 24 paikasta ja vaihda koriste tai valitse Tyhjä. Paina Valmis ja Tallenna.
+
+Infinity Royal on jättihallin oletusilme. Paina T, vaihda Infinity Royal päälle tai pois ja valitse Tallenna. Valaistusteema säilyy erikseen.
+
+Kun tukikohta on valmis, kävelyramppi alkaa tallin vasemmasta takakulmasta. Pysäytä oma auto tai moottoripyörä tallin ovelle. F pysäköi ylätalliin ja B vie rampille. Talliin saa tuoda itse maalattuja tai ulkoasultaan muokattuja omia ajoneuvoja. Vakiomallille voi valita uuden värin ovella ilmaiseksi. Aja W:llä ja jarruta välilyönnillä. Ohjaus, liukuovi ja pysäköinti toimivat automaattisesti. Palaa pihalle valitsemalla hallin B-valikosta ajoneuvo ja Aja ramppia pihalle.
+Jättihallin B-valikossa voit siirtää oman maalatun tai tuunatun auton tai moottoripyörän maksutta toisestakin kaupungista. Valitse ajoneuvo ja vapaa paikka ja paina Siirrä halliin.
+Infinity Royal viimeistelee ylätallin, rampin, liukuoven ja jättihallin. T-valikosta voit vaihtaa valaistusta tai poistaa luksustyylin. Uusien hallien oletus on Kultapalatsi.
+Infinity-asun pukeminen kasvattaa liikkumisnopeutta ja hyppykorkeutta 50 %. Etu koskee myös ajoneuvoja. Nopeusrajoitin toimii edelleen.
+Autotallin oikean seinän KOTI-ovesta pääset F:llä taloon. Alakerran TALLI-ovi on ulko-oven vieressä. Paina sen luona F palataksesi talliin.
+K → Ajoneuvokauppa → Pohjola · 10 uutta sisältää kuusi autoa ja neljä moottoripyörää.
+K → Ajoneuvokauppa → Maasto & triket. Kymmenen kolmi-, neli- ja kuusipyöräistä mallia käyttävät moottoripyörän ohjaimia ja talliluokkaa. Aura ja kuormalaatikot ovat koristeita.
+K → Ajoneuvokauppa → Erikoiskorit sisältää kymmenen uutta autoa lava-autosta sähköcoupéhen. Lavat ja retkeilyvarusteet ovat visuaalisia yksityiskohtia.
+Ulkona jalan voit lyödä kameran suuntaan hiiren vasemmalla painikkeella. Raahaaminen kääntää kameraa. Joka seitsemäs osunut lyönti lisää yhden etsintätähden.
+K → Ajoneuvokauppa → Maasturi → Louhi 4×4. Q vaihtaa maantie- ja maastovaihteen välillä alle 15 km/h. Hidas vaihde parantaa pitoa ja mäennousua.
+Aja autolla toista autoa vasten ja pidä W tai peruuttaessa S pohjassa. Louhi 4×4 työntää nopeimmin hitaalla vaihteella. Jarru keskeyttää työnnön.
+U → Kuoret avaa kuoripajan. Valitse paikka 1–6, pohjan ja reunojen värit sekä kuvio. Lisää tarroja tai tekstiä, siirrä vetämällä ja säädä kokoa ja kiertoa. Tallenna ja käytä tallentaa kaikki paikat ja ottaa valitun käyttöön. Peruuta hylkää muutokset.
+Jättihalli → T → Seinäkoristeet → valitse paikka → Akvaario · Koralliriutta → Valmis → Tallenna.
+Poliisipartiot saapuvat kauempaa ja vetäytyvät etsinnän päätyttyä. Helikopteri lentää paikalle noin sadan metrin päästä.
+Poliisiautot partioivat liikenteessä ja jalkapoliisit kävelevät jalkakäytävillä myös ilman etsintää. Lähimmät partiot lähtevät takaa-ajoon ja palaavat sen jälkeen partioimaan.
+Poliisiauto: mene lähelle hitaasti liikkuvaa tai pysähtynyttä partiota ja paina E. Varkaus lisää kaksi etsintätähteä. Autossa 1 vaihtaa hälytysvalot ja 2 sireenin päälle tai pois. Molemmat sammuvat poistuttaessa.
+U → Haasteet sisältää 40 tavoitetta. Seuraa yhtä kerrallaan tai lunasta valmiit palkinnot yhdessä. K → Ajoneuvokauppa sisältää haun ja suosikit. U → Kuoret sisältää uudet tarrat ja kuviot.

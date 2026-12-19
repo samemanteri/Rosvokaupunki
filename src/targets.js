@@ -284,13 +284,25 @@ function updateGuide() {
   $('waypoint').textContent = info.name + ' · ' + Math.round(dist(player, target)) + ' m';
 }
 function getActions() {
+  if(room?.rampRide)return '<kbd>W</kbd> Aja '+(room.rampRide.out?'pihalle':'halliin')+' · <kbd>Välilyönti</kbd> Jarruta';
+  if(player.inCar&&!player.inCar.craft&&villaBay()?.deed.dig===3)return '<kbd>B</kbd> Aja ramppia halliin · <kbd>F</kbd> Pysäköi talliin';
   if (room?.market) return marketHint();
   if (room?.civic) return civicHint();
   const c = player.inCar,
     a = player.robbing;
+  if(atJumpRail())return '<kbd>Välilyönti</kbd> Hyppää pihalle';
+  if(room?.bunker&&player.y< -22&&abs(player.x)<2.6)return '↑ Jättihalli · Liukuovi avautuu automaattisesti · Autotalli ylämäessä';
+  if(room?.bunker&&nearDummy())return '<kbd>E</kbd> Vaihda asu mallinuken kanssa · <kbd>T</kbd> Sisusta';
+  if(room?.bunker)return '<kbd>T</kbd> Koristeet ja asut · <kbd>B</kbd> Autopaikat · <kbd>O</kbd> Pelit · <kbd>F</kbd> Talliin';
+  if(passageNear())return '<kbd>F</kbd> '+(room.garage?'Taloon':'Autotalliin');
+  if(room?.garage)return '<kbd>B</kbd> '+(room.bay.deed.dig===3?'Tukikohtaan':room.bay.deed.dig?'Kaiva '+room.bay.deed.dig+'/3':'Tukikohta 1 000 000 €')+' · '+(room.bay.deed.parked==='car'?'<kbd>T</kbd> Koristele auto · ':'')+'<kbd>F</kbd> Ulos · '+(room.bay.deed.parked?'<kbd>E</kbd> Aja ulos · '+parkedTitle(room.bay.deed):'Vapaa paikka');
+  if(c?.policeCar)return '<kbd>1</kbd> Vilkut '+(c.beacons?'päällä':'pois')+' · <kbd>2</kbd> Sireeni '+(c.siren?'päällä':'pois')+(abs(c.speed)<2.6?' · E poistu':'');
+  if(c?.model?.offroad&&!villaBay())return 'Louhi 4×4 · '+(c.lowRange?'Hidas':'Maantie')+' · Q vaihda alle 15 km/h · E poistu';
+  if(c?.model?.hakker)return (c.pilot?'Q · Automaattikuski päällä · WASD ota ohjat':'Q · Automaattikuski')+(abs(c.speed)<2.6?' · E poistu':'');
+  if(c?.craft)return (c.model.air?'Välilyönti ↑ · Shift ↓':'Välilyönti jarruttaa')+(c.alt===0&&abs(c.speed)<2.6?' · E poistu':'');
   if(c?.alarmUntil>clock)return '🚨 Varashälytin · '+Math.ceil(c.alarmUntil-clock)+' s'+(abs(c.speed)<2.6?'　<kbd>E</kbd> Poistu':'');
   const bay = villaBay();
-  if (bay) return '<kbd>F</kbd> Autotalli · ' + (c ? 'Pysäköi' : bay.deed.parked ? 'Ota ulos · '+modelsForSale[bay.deed.parked].title : 'Vapaa paikka');
+  if (bay) return '<kbd>F</kbd> Autotalli · ' + (c ? 'Pysäköi' : bay.deed.parked ? 'Sisään · <kbd>E</kbd> Aja ulos' : 'Sisään');
   if (a) return a.label + '… · Liike keskeyttää';
   if (c)
     return abs(c.speed) < 2.6 ? '<kbd>E</kbd> Poistu ' + (c.kind === 'bike' ? 'kyydistä' : 'autosta') : '';
@@ -330,7 +342,7 @@ function getActions() {
       hints.push(
         '<kbd>F</kbd> ' +
           (door.market
-            ? 'Lähikauppaan'
+            ? door.shopId?'Kauppaan':'Lähikauppaan'
             : door.civic
               ? publicSites[door.civic].name
               : door.bank
@@ -353,7 +365,7 @@ function getActions() {
     }
     const fan = nearFan();
     if (fan) hints.push('<kbd>5</kbd> Fanikuva · ' + regulars[fan.fan].name);
-    if (car) hints.push('<kbd>E</kbd> ' + (car.kind === 'bike' ? 'Pyörän kyytiin' : lockedCar(car)?'Riko ovi ja nouse autoon · 🚨 Hälytin':'Autoon'));
+    if (car) hints.push('<kbd>E</kbd> ' + (car.policeCar?(car.ctrl==='cop'?'Varasta poliisiauto · +2 ★':'Poliisiautoon'):car.rideId&&car.kind==='car'?'Oma auto · '+(car.model||modelsForSale.car).title:car.craft?car.model.title:car.kind === 'bike' ? 'Pyörän kyytiin' : lockedCar(car)?'Riko ovi ja nouse autoon · 🚨 Hälytin':'Autoon'));
   }
   if (target && (target.kind || !hints.length || room)) {
     if (missingCrowbar(target) && available(target)) {

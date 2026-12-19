@@ -5,11 +5,19 @@ let room = null,
   furniture = [],
   exitSpot = null;
 function floorY(x, y) {
+  if(room?.bunker&&y< -24)return rampHeight(y);
   if (room?.plan) return homeHeight(layoutNow(), y);
   return room ? -poolDepth(x, y) : height(x, y);
 }
 function entrance() {
-  return doors.filter((d) => inFront(d, 2.7)).sort((a, b) => dist(a, player) - dist(b, player))[0];
+  let best,range=Infinity;
+  for(const list of [doors,level.userData.shops||[]])for(const d of list){
+    const dx=d.x-player.x,dy=d.y-player.y;
+    if(abs(dx)>2.7||abs(dy)>2.7)continue;
+    const distance=dx*dx+dy*dy;
+    if(distance<range&&inFront(d,2.7)){best=d;range=distance}
+  }
+  return best;
 }
 function findDoors() {
   doors = [];
@@ -92,10 +100,12 @@ function findDoors() {
   stand(new T.BoxGeometry(), new T.MeshBasicMaterial({ color: 0xffa53a }), windowLight);
 }
 function roomBlocked(x, y, r = 0.34) {
+  if(room?.bunker&&y< -23.85+r)return rampBlocked(x,y,r);
+  if(room?.garage&&!room.bunker&&room.bay.deed.dig===3&&y>4.45-r&&y<4.6&&abs(x+3)<1.76-r)return false;
   if (room?.plan) return homeBlocked(layoutNow(), x, y, r);
   return (
-    abs(x) > 4.95 - r ||
-    abs(y) > 4.45 - r ||
+    abs(x) > (room?.bunker?31.9:4.95) - r ||
+    abs(y) > (room?.bunker?23.9:4.45) - r ||
     furniture.some((b) => abs(x - b.x) < b.w / 2 + r && abs(y - b.y) < b.d / 2 + r)
   );
 }
@@ -127,7 +137,9 @@ function interior(door, saved) {
       : ((homeNow() && book.decor[nickKey(homeNow())]?.tone) ??
         door.plan?.tone ??
         [0x40655f, 0x38536b, 0x6a4041, 0x4a6152][Math.abs(door.b.id) % 4]);
-  if (door.plan) {
+  if(door.bunker)bunkerInterior(box);
+  else if(door.garage)garageInterior(door.bay,box);
+  else if (door.plan) {
     roomScene.userData.penthouse = !!(door.plan.villa && [3,4].includes(saved?.storey));
     furnishPlan(door, box, hue);
   } else {
@@ -211,12 +223,14 @@ function interior(door, saved) {
     bulb.position.set(-1.6, 2.52, 1);
     roomScene.add(bulb);
   }
+  if(door.garage&&door.bay.deed.dig===3)buildRamp(box,door);
   furnishStudio();
   roomScene.add(player.group);
-  player.x = 0;
-  player.y = door.plan ? -layoutNow().Y + 2.05 : -2.1;
+  player.x = door.garage&&!door.bunker?2.05:0;
+  player.y = door.bunker?-15:door.garage?-3.2:door.plan ? -layoutNow().Y + 2.05 : -2.1;
   player.heading = cam.yaw = cam.orbit = 0;
   if (door.plan?.floors === 2 && [2,4].includes(saved?.storey)) layoutNow().upper = true;
+  if(door.bunker&&saved&&abs(saved.y+24)<2.7)setHallDoor(1);
   if (saved && !roomBlocked(saved.x, saved.y)) {
     player.x = saved.x;
     player.y = saved.y;
@@ -241,6 +255,7 @@ function leaveRoom(persist = true) {
   level.visible = true;
   level.add(player.group);
   Object.assign(player, exitSpot);
+  room=null;
   if (footBlocked(player.x, player.y)) {
     for (let i = 0; i < 32; i++) {
       const x = player.x + 2 * sin(i * 0.2),
@@ -257,16 +272,50 @@ function leaveRoom(persist = true) {
   cam.reach = null;
   stopMotion();
   disposeGroup(roomScene);
-  room = null;
   roomScene = null;
   pose(player, 0, 0);
   updateCamera(0);
   if (persist) saveGame();
 }
+function garagePassage(box,garage,Y){
+  const put=(u,h,z,w,b,d,color,lit=false)=>garage
+    ?box(4.84-z,h,-1.6+u,d,b,w,color,false,lit)
+    :box(-1.43+u,h,-Y+z,w,b,d,color,false,lit);
+  put(0,1.15,.09,1.19,2.3,.14,0x21182a).name='garage-passage';
+  for(const side of [-1,1]){
+    put(side*.56,1.15,.175,.05,2.3,.045,0xe6b969,true);
+    put(side*.44,1.13,.17,.018,1.98,.02,0xc99851);
+  }
+  put(0,2.28,.18,1.17,.06,.05,0xffdb94,true);
+  put(.34,1.02,.224,.19,.05,.09,0xffc566,true);
+  const c=canvas(512,128);
+  c.fillStyle='#192132';c.fillRect(0,0,512,128);
+  c.fillStyle='#ffe0a2';c.font='bold 72px sans-serif';c.textAlign='center';
+  c.fillText(garage?'F · KOTI':'F · TALLI',256,90);
+  const sign=mesh(new T.PlaneGeometry(.86,.215),new T.MeshBasicMaterial({map:texture(c)}),roomScene,false);
+  sign.position.set(garage?4.63:-1.43,1.64,garage?1.6:Y-.21);
+  sign.rotation.y=garage?-PI/2:PI;
+}
+function passageNear(){
+  if(room?.garage)return !room.bunker&&hypot(player.x-4.7,player.y+1.6)<1.55;
+  if(!room?.plan?.villa)return false;
+  const a=layoutNow();
+  return !a.upper&&!a.penthouse&&!onStairs()&&player.x<-.79&&hypot(player.x+1.43,player.y+a.Y-.18)<1.48;
+}
 function useDoor() {
   if (inCustody()) return lockedNotice();
   if (player.inCar || player.jumpY > 0 || player.robbing) return;
   if (room) {
+    if(room.bunker)return changeBase(false);
+    if(passageNear()){
+      const home=room.garage,p=home?room.bay.p:level.userData.lots.find(l=>l.door===room);
+      if(!p)return;
+      leaveRoom(false);
+      if(home)interior(p.door,{x:-1.43,y:-houseLayout(p.door.plan).Y+1.25,heading:0});
+      else interior(garageDoor(p),{x:3.58,y:-1.6,heading:-PI/2});
+      return;
+    }
+    if(room.garage)return leaveRoom();
     if(liftNear() || (layoutNow()?.penthouse && roomExitNear())) mansionLift();
     else if (roomExitNear()) leaveRoom();
     else toast(layoutNow()?.upper ? 'Laskeudu portaita ulko-ovelle' : 'Palaa vihreälle ulko-ovelle');

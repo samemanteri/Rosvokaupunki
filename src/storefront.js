@@ -312,6 +312,7 @@ function streetFronts() {
     stone = batch(),
     trim = [],
     labels = [];
+  const shops=level.userData.shops=[];
   const entrances = new Map(doors.map((d) => [d.b, d]));
   const white = col(0xffffff),
     shadow = col(0x5a5751);
@@ -388,6 +389,7 @@ function streetFronts() {
           q.ground = high;
           panel(stone, q, w, low - 0.35, high + 0.32, 0.012, shadow);
           if (w < 1.78 || blocked(...at(q, 0, 1), 0.3)) continue;
+          q.access=[1.25,1.0,1.6].find(z=>!blocked(...at(q,0,z),.42)&&!blocked(...at(q,0,.58),.25)&&lakeDepth(...at(q,0,z))<.2);
           if (w > 2.42) {
             const r = roadAt(x, y);
             q.street = r.d < r.r.w * 0.5 + 12 && r.r.type !== 'motorway';
@@ -405,7 +407,7 @@ function streetFronts() {
       for (const s of b.displayNames)
         for (const q of all) {
           const d = dist(q, s);
-          if (q.w >= 2.45 && d < 18 && (q.x - s.x) * q.dy - (q.y - s.y) * q.dx > -0.05)
+          if (q.access && q.w >= 2.45 && d < 18 && (q.x - s.x) * q.dy - (q.y - s.y) * q.dx > -0.05)
             choices.push({ q, s, score: d + (q.street ? 0 : 4) });
         }
       for (const { q, s } of choices.sort((a, b) => a.score - b.score)) {
@@ -421,7 +423,7 @@ function streetFronts() {
       const allow = b.retail && !b.bank && !b.civic && !door?.atm && !used.size;
       for (let j = 0; j < row.length; j++) {
         const q = row[j];
-        if (!q.label && allow && q.street && j % 3 === 0) {
+        if (q.access && !q.label && allow && q.street && j % 3 === 0) {
           const kind = floor(rnd() * shopStyles.length),
             options = shopStyles[kind].slice(2);
           const name = options[floor(rnd() * options.length)];
@@ -452,6 +454,21 @@ function streetFronts() {
           block(q, w + 0.12, 0.135, y + 0.41, 0.18, 0xc5bcac);
           block(q, w + 0.055, 0.105, y + 2.61, 0.14, 0x353639);
           if (q.label) {
+            const [sx,sy]=at(q,0,q.access);
+            const shopId=b.id+'@'+q.x.toFixed(2)+','+q.y.toFixed(2);
+            shops.push({shopId,b,x:sx,y:sy,angle:atan2(q.dy,-q.dx),nx:q.dy,ny:-q.dx,
+              market:true,kind,name:q.label.name});
+            // Recessed glass entry, stone sill and illuminated pull.
+            const base=height(...at(q,0,.2));
+            const slab=(offset,w,bottom,top,depth,tint)=>{
+              const [x,y]=at(q,offset);
+              block({...q,x,y},w,top-bottom,(top+bottom)/2,depth,tint);
+            };
+            slab(0,1.24,base-.35,y+2.64,.19,0x18373b);
+            slab(0,1.05,base+.09,y+2.49,.21,0x395560);
+            slab(0,1.18,base-.17,base+.07,.38,0x99978c);
+            slab(.4,.046,base+.84,base+1.35,.31,0xffdb94);
+            slab(0,1.04,y+2.34,y+2.41,.24,0x65ffd1);
             q.label.q = q;
             labels.push(q.label);
             block(q, w + 0.04, 0.68, y + 3.01, 0.14, 0x353636);
