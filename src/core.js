@@ -52,6 +52,7 @@ const sky = new T.Mesh(
     vertexShader:
       'varying vec3 p; void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     uniforms: {
+      orbit: {value:0},orbitYaw:{value:0},
       sunDir: { value: V(-0.65, 0.65, 0.4) },
       day: { value: 1 },
       redSky: { value: 0 },
@@ -59,9 +60,47 @@ const sky = new T.Mesh(
       cloudtime: { value: 0 },
     },
     fragmentShader: `varying vec3 p;
- uniform vec3 sunDir;uniform float day,redSky,overcast,cloudtime;
+ uniform vec3 sunDir;uniform float orbitYaw,orbit,day,redSky,overcast,cloudtime;
  float hash(vec2 x){return fract(sin(dot(mod(x,1000.),vec2(12.99,78.23)))*4375.5);}
  float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+ // Project each planet into a tangent plane, then shade the visible hemisphere.
+ void globe(inout vec3 skyCol,vec3 ray,vec3 star,float az,float el,float radius,vec3 tint,float kind){
+   vec3 axis=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el));
+   float facing=dot(axis,ray);
+   if(facing<1.-radius*radius*3.)return;
+   vec3 right=vec3(cos(az),0.,sin(az)),up=cross(right,axis);
+   vec2 xy=vec2(dot(ray,right),dot(ray,up))/radius;
+   float r=length(xy);
+   float tilt=kind==6.?-.34:.13;
+   vec2 uv=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*xy;
+   float ring=length(vec2(uv.x,uv.y*3.4));
+   if(kind==6.&&ring>1.24&&ring<2.13&&(r>1.||uv.y<0.)){
+     float dust=.64+.15*sin(78.*ring)+.1*sin(195.*ring);
+     if(ring>1.72&&ring<1.81)dust*=.17;
+     skyCol=mix(skyCol,vec3(.98,.82,.59)*dust,.93);
+     return;
+   }
+   if(r>1.01)return;
+   float z=sqrt(max(0.,1.-r*r));
+   vec3 normal=right*xy.x+up*xy.y-axis*z;
+   float lit=clamp(dot(normal,normalize(star-axis*.95))*.86+.16,.035,1.);
+   vec2 q=vec2(atan(uv.x,z),asin(clamp(uv.y,-1.,1.)))*4.;
+   q.x+=cloudtime*7.;
+   float n=noise(q)+.45*noise(3.*q)+.2*noise(10.*q);
+   vec3 albedo=tint*(.58+.52*n);
+   if(kind>=5.){
+     float band=uv.y+.043*n;
+     float stripe=.5+.3*sin(38.*band)+.2*sin(73.*band);
+     albedo=mix(tint*.64,min(tint*1.35+.09,vec3(1.)),stripe);
+     if(kind==5.){
+       float eye=length((uv-vec2(.31,-.23))*vec2(5.,10.));
+       albedo=mix(albedo,vec3(.91,.37,.19),1.-smoothstep(.59,1.11,eye));
+     }
+   }
+   if(kind==4.)albedo+=vec3(.71,.74,.72)*smoothstep(.8,.96,abs(uv.y)+.08*n);
+   vec3 col=albedo*lit+vec3(.09,.15,.25)*pow(1.-z,3.);
+   skyCol=mix(skyCol,col,1.-smoothstep(.985,1.01,r));
+ }
  void main(){vec3 v=normalize(p);float y=max(.001,v.y);vec2 q=v.xz/(y+.04)*1.8;
  q.x+=cloudtime;float n=noise(q)*.53+noise(2.2*q)*.27+noise(5.*q)*.12+noise(13.*q)*.08;
  vec3 c=mix(vec3(.94,.88,.77),vec3(.21,.49,.76),pow(smoothstep(-.02,.68,y),.51));
@@ -74,6 +113,36 @@ const sky = new T.Mesh(
  c=mix(c,vec3(1.,.39,.17),redSky*(1.-smoothstep(0.,.59,y))*.73);
  c+=vec3(1.,.65,.32)*(.35*pow(a,9.)+.52*pow(a,120.)+1.4*pow(a,2600.))*day;
  c=mix(c,vec3(.56,.64,.71)*(.25+.75*day),overcast*.87);
+ if(orbit>0.){
+   vec3 space=vec3(.004,.008,.035)+vec3(.08,.05,.16)*pow(n,3.)+vec3(light);
+   float limb=-.13-.24*orbit-v.y;
+   float edge=exp(-abs(limb)*45.);
+   if(limb>0.){
+     vec2 uv=v.xz*4./(.55+sqrt(limb));
+     uv.x+=cloudtime*.15;
+     float land=noise(uv)+.42*noise(uv*3.)+.2*noise(uv*9.);
+     vec3 planet=mix(vec3(.015,.16,.41),vec3(.15,.42,.29),smoothstep(.84,.9,land));
+     float mist=noise(uv*4.+noise(uv*2.))*.66+.34*noise(uv*19.);
+     planet=mix(planet,vec3(.91,.97,1.),smoothstep(.48,.74,mist));
+     space=planet*(.55+.45*max(0.,dot(v,sunDir)))+vec3(.02,.23,.42)*exp(-limb*6.);
+   }
+   space+=vec3(.31,.77,1.)*edge;
+   float az=orbitYaw-.39;
+   vec3 star=vec3(sin(az)*cos(.147),sin(.147),-cos(az)*cos(.147));
+   float sr=length(v-star)/.077;
+   float fire=noise(v.xy*130.+cloudtime*6.)+.45*noise(v.yz*418.);
+   space+=vec3(1.,.41,.08)*(.49*exp(-sr*.88)+.75*exp(-abs(sr-1.)*5.));
+   space=mix(space,vec3(1.,.65+.26*fire,.14+.39*fire),1.-smoothstep(.99,1.02,sr));
+   globe(space,v,star,orbitYaw,.08,.094,vec3(.85,.87,.91),1.);
+   globe(space,v,star,orbitYaw+.36,.075,.117,vec3(.88,.68,.43),6.);
+   globe(space,v,star,orbitYaw-.24,-.15,.049,vec3(.93,.34,.15),4.);
+   globe(space,v,star,orbitYaw+1.23,.22,.19,vec3(.91,.63,.46),5.);
+   globe(space,v,star,orbitYaw+2.17,-.05,.092,vec3(.14,.37,.94),8.);
+   globe(space,v,star,orbitYaw-2.75,.31,.095,vec3(.34,.88,.91),7.);
+   globe(space,v,star,orbitYaw-1.44,.05,.083,vec3(.94,.74,.36),2.);
+   globe(space,v,star,orbitYaw-.81,-.12,.038,vec3(.64,.58,.52),1.);
+   c=mix(c,space,orbit);
+ }
  gl_FragColor=vec4(c,1.);}`,
   }),
 );

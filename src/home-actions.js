@@ -9,7 +9,7 @@ function homeActivities() {
   if(!a){
     add('sofa','Sohva · musiikki ja videot',0,3.51,3.6,1.1);
     for(const s of [-1,1]) add('books','Kirjahylly · lue tai pelaa',s*3.43,4,1.7,.7);
-    add('table','Pöytä · syö eväitä',.75,1.28,1.3,1.12);
+    add('table','Keittiön pöytä · tee ruokaa ja juomia',.75,1.28,1.3,1.12);
   } else {
     const {X,Y,upper,penthouse}=a;
     if(penthouse && upper){
@@ -23,7 +23,7 @@ function homeActivities() {
       add('closet','Vaatekaappi · vaihda tyyliä',X-.49,-Y+.66,.89,1.19);
     } else {
       const center=a.levels===2 ? .93 : 0;
-      add('kitchen','Keittiö · valmista ruokaa',X-.43,-.54,.79,4.14);
+      add('kitchen','Keittiö · tee ruokaa ja juomia',X-.43,-.54,.79,4.14);
       add('sofa','Olohuone · musiikki ja videot',center,Y-1.52,3.02,1.03);
       add('table','Pöytä · syö eväitä',center,Y-3.11,1.84,.87);
       if(room.plan.villa){
@@ -75,7 +75,7 @@ function useActivity(){
   if(!item)return homeGuide();
   if(item.id==='pc')return openComputer();
   if(item.id==='closet')return openFitting();
-  if(item.id==='kitchen')return openPhone('Keittiö');
+  if(item.id==='kitchen'||(item.id==='table'&&!layoutNow()))return openPhone('Keittiö');
   if(item.id==='cinema')return openGallery('videos');
   const deco=book.decor[nickKey(homeNow())]??={};
   function finish(msg){
@@ -118,15 +118,20 @@ function useActivity(){
   }else{
     if(item.id==='dining') action('meal','Tarjoile illallinen · 15 € · kaikki liikkumisedut 2 min',()=>{
       if(player.money<15)return;
+      mealAnimation('dinner','Illallinen',()=>{
       player.money-=15;
+      m.hunger=m.thirst=0;
       for(const k of Object.keys(boosts))m.boost[k]=min(300,m.boost[k]+120);
       finish('Illallinen tarjoiltu · Kävely, juoksu ja hyppy tehostuivat');
-    },player.money<15||Object.values(m.boost).every(v=>v>=300));
+      });
+    },player.money<15||!m.hunger&&!m.thirst&&Object.values(m.boost).every(v=>v>=300));
     for(const [id,icon,label,,k,seconds] of groceries)if(m.bag[id])action(id,icon+' '+label+' × '+m.bag[id]+' · '+boosts[k],()=>{
       if(!m.bag[id])return;
-      m.bag[id]--;m.boost[k]=min(300,m.boost[k]+seconds);
+      mealAnimation(id,label,()=>{
+      consumePortion(m,id);m.boost[k]=min(300,m.boost[k]+seconds);
       finish(label+' · '+boosts[k]);
-    },m.boost[k]>=300);
+      });
+    },m.boost[k]>=300&&!m[portions.get(id).key]);
     action('shop','Tilaa ruokaa lähikaupasta',()=>{resume();openShop();marketPage();});
   }
   action('cancel','Takaisin',resume);

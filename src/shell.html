@@ -133,6 +133,9 @@
         align-items: center;
         padding: 9px 15px;
       }
+      #bottom.camera-only{padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;gap:0}
+      #bottom.camera-only span{display:none}
+      #bottom.camera-only #view-mode{bottom:0}
       #speed {
         font-size: 24px;
         font-weight: 750;
@@ -175,6 +178,23 @@
       #shop #grocery{display:block;width:100%;margin:12px 0;background:#91edbd;color:#112c24}
       .market-head,.market-line,.market-total{display:flex;justify-content:space-between;align-items:center;gap:6px}
       .market-head{margin:8px 0 12px}.market-head strong{font-size:21px;color:#a8ffcb}
+      #shop:has(#bag-tabs)>small{display:none}
+      #bag-items article[hidden]{display:none}
+      #shop #bag-search,#shop .market-tools input[type=search]{max-width:none;height:42px;cursor:text}
+      #shop #bag-search{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #63978c;background:#102633;color:white;border-radius:10px;font-size:16px}
+      #bag-search::placeholder{color:#c6ddd9}
+      @media(max-width:1100px){#bag-open span{display:none}}
+      #bag-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+      #bag-tabs button[aria-pressed=true]{background:#92edbf;color:#10342d}
+      #bag-items article{display:flex;align-items:center;gap:12px;margin:7px 0;padding:10px;background:#193644;border-radius:12px}
+      #bag-items article>div:nth-child(2){flex:1;min-width:0}
+      #bag-items small{display:block;color:#b8d5d5}
+      #bag-items .product-art svg{width:72px;height:53px}
+      #bag-items .soda-can{flex-shrink:0;margin:0}
+      .market-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      #shop .market-tools>*{min-width:0;width:100%;box-sizing:border-box;padding:9px;border-radius:9px;background:#102633;color:white;border:1px solid #47726f;font-size:14px}
+      #shop .market-tools input::placeholder{color:#bed1d7}
+      #shop .market-grid article[hidden]{display:none}
       .market-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       #shop .market-grid article{margin:0;padding:10px 12px;text-align:center;background:linear-gradient(148deg,#20493e,#152f36)}
       #shop .market-grid p{margin:4px 0 8px;font-size:12px}
@@ -182,6 +202,12 @@
       #shop .market-line button{font-size:17px;padding:4px 11px;background:#ffffff20}
       .market-line b{font-size:13px;font-variant-numeric:tabular-nums}
       #shop .market-grid .eat{margin:6px 0 0;padding:5px 8px;color:#aaffd6;background:#274f4d}
+      .soda-can{width:53px;height:76px;margin:5px auto 10px;display:grid;place-items:center;
+        border-block:4px solid #becbd4;border-radius:8px 8px 10px 10px;color:white;
+        font:italic 900 10px system-ui;letter-spacing:-.4px;text-shadow:0 1px 3px #000b;
+        background:linear-gradient(90deg,#0006,transparent 15%,#fff4 25%,transparent 42%,#0001 74%,#0007),
+          linear-gradient(160deg,var(--can) 62%,var(--stripe) 63% 70%,var(--can) 71%);
+        box-shadow:0 5px 8px #0005,inset 0 3px 4px #0004}
       .grocery-art{font-size:32px;line-height:1.26}
       .market-total{position:sticky;bottom:-4px;margin:10px 0;padding:10px;border-radius:13px;background:#0e202e;box-shadow:0 6px 16px #091a2b80}
       .market-total strong{font-size:14px}
@@ -1275,15 +1301,41 @@
       #home-activity button,#lift-panel button{display:block;width:100%;margin:9px 0;padding:15px;text-align:left;background:#254659;color:white;border:1px solid #638798}
       #home-activity button:disabled,#lift-panel button:disabled{background:#123a38;color:#84ffdc}
       #lift-panel button:hover:not(:disabled){background:#397265}
-    </style>
+    #gestures{position:fixed;z-index:110;left:50%;top:48%;transform:translate(-50%,-50%);width:min(460px,94vw);padding:16px;border-radius:20px;pointer-events:auto;color:white}
+#gestures header{display:flex;align-items:center;justify-content:space-between;font-size:20px}
+#gestures nav{display:flex;gap:8px;margin-top:10px}
+#gestures input,#gestures select{min-width:0;width:50%;background:#102332;color:white;border:1px solid #526976;padding:9px;border-radius:9px}
+#gestures>div>strong{grid-column:1/-1;color:#92ebcb;font-size:13px;margin:6px 0}
+#gestures>div{max-height:min(48vh,400px);overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+#gestures button{display:flex;gap:9px;align-items:center;padding:10px;border-radius:10px;background:#284051;color:white}
+#gestures button:hover,#gestures button:focus-visible{background:#166a60;outline:1px solid #87f6c7}
+#gestures small{color:#b6d2d7}
+</style>
   </head>
   <body>
     <canvas id="c"></canvas>
+    <style>
+      #hunger-loss{width:min(380px,85vw);text-align:center;background:#101b27;color:white;border:1px solid #ff977e66;border-radius:22px;padding:26px;box-shadow:0 12px 64px #000b}
+      #hunger-loss::backdrop{background:#140807aa;backdrop-filter:blur(4px) grayscale(.75)}
+      #hunger-loss h1{font:900 58px/1.1 system-ui;letter-spacing:-.04em;margin:8px 0;color:#ff876c}
+      #hunger-loss p{line-height:1.55;color:#dae4ee}
+      #hunger-loss button{background:#ffdf92;color:#182331;border:0;border-radius:10px;padding:12px 26px;font:bold 17px system-ui;cursor:pointer}
+    </style>
+    <dialog id="hunger-loss" aria-labelledby="loss-title">
+      <strong>Nälkä 100 %</strong>
+      <h1 id="loss-title">Hävisit</h1>
+      <p>Et syönyt ajoissa. Kun jatkat, nälkä nollautuu. Rahat ja tavarat säilyvät.</p>
+      <button id="hunger-continue" type="button">Jatka peliä</button>
+    </dialog>
     <div id="shade"></div>
     <div class="glass" id="stats">
       <div id="cash">
         <span id="money">150</span> € <small id="test-badge" hidden style="color:#ffca66">TESTI</small>
         <div id="gameTime"></div>
+        <div id="needs" hidden style="font:600 11px/1.5 system-ui;margin-top:4px">
+          <div id="hunger" style="color:#ffdc91"></div>
+          <div id="thirst" style="color:#88ddff"></div>
+        </div>
       </div>
       <div style="border-left: 1px solid #ffffff33; padding-left: 13px">
         <div id="mode">Jalan</div>
@@ -1298,6 +1350,7 @@
         ><span id="locname"></span>⌄</button
       ><button id="bookBtn" title="Päiväkirja ja työt (J)"><kbd>J</kbd> Päiväkirja</button
       ><button id="garage" title="Kauppa, koti ja talli (K)"><kbd>K</kbd> Kauppa ja koti</button
+      ><button id="bag-open" title="Tavarat (T)" style="pointer-events:auto"><kbd>T</kbd> 🎒<span>Tavarat</span></button
       ><button id="phone-key" aria-label="Puhelin (U)" title="Puhelin (U)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg><kbd>U</kbd></button
       ><button id="help" title="Ohjeet ja tauko (Esc)">?</button>
     </div>
@@ -1459,7 +1512,7 @@
             <div><kbd>4</kbd><kbd>5</kbd></div>
             <span>Pyydä rahaa ohikulkijalta · Ota yhteiskuva fanin kanssa. Kutsu fani puhelimesta valitsemalla Mun Tube → Fanit.</span>
             <div><kbd>P</kbd><kbd>T</kbd></div>
-            <span>Ota kuva galleriaan · Kerää talkoissa</span>
+            <span>Ota kuva galleriaan · Tavaravalikko (toimintapaikalla Shift + T) · T kerää talkoissa</span>
             <div><kbd>Q</kbd><kbd>Caps Lock</kbd></div>
             <span>Automaattikävely · Jatkuva juoksu</span>
             <div><kbd>L</kbd><kbd>V</kbd><kbd>F</kbd></div>
@@ -1472,8 +1525,11 @@
             <span>Näytä tai piilota pulssipistooli jalan liikkuessa</span>
             <div><kbd>Z</kbd></div>
             <span>Pidä pohjassa ilmapartion aikana. Neljä pulssia pakottaa kopterin laskeutumaan.</span>
+            <div>Shift + G</div><span>125 elettä · haku ja pikavalinnat 1–8</span>
+            <div>Shift + F</div><span>Lamautin · tähtää kameralla, kantama 8 m · lataus 5 s</span>
             <div><kbd>C</kbd><kbd>X</kbd></div>
-            <span>Kameran etäisyys · Keskitä kamera</span>
+            <span>Kyykky · Makuu ja ryömiminen · Paina uudelleen noustaksesi</span>
+            <div>Shift + C / X</div><span>Kameran etäisyys · Keskitä kamera (ajossa C / X)</span>
             <div><kbd>F2</kbd></div><span>Vaihda näkymää · takaa, edestä tai omin silmin. Toimii myös videolla.</span>
             <div><kbd>W A S D</kbd></div>
             <span>Liiku tai aja · S jarruttaa ja peruuttaa</span>

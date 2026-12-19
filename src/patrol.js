@@ -40,6 +40,10 @@ function createPulseProp() {
   return { root, orb, rings, lift: 0 };
 }
 function posePulse(dt) {
+  if(gestureItems.has(player.emote)){
+    if(pulseProp){pulseProp.root.visible=false;pulseProp.lift=0}
+    return;
+  }
   const active = !room && flight?.mode === 'fly' && flight.aim > 0;
   if (!book.showPulse && !active && !pulseProp) return;
   const prop = (pulseProp ??= createPulseProp());
@@ -160,6 +164,13 @@ function buildPatrol(civilPaint=null,panels=null) {
   ring.rotation.x = -PI / 2;
   ring.material.transparent = true;
   ring.material.opacity = 0.6;
+  const beam=new T.Mesh(new T.ConeGeometry(1,1,32,1,true),
+    new T.MeshBasicMaterial({color:0xfff5bf,transparent:true,opacity:.08,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}));
+  const c=canvas(128),g=c.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'#fffada');g.addColorStop(.68,'#fff2b480');g.addColorStop(1,'#fff2b400');
+  c.fillStyle=g;c.fillRect(0,0,128,128);
+  const pool=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:texture(c),transparent:true,opacity:.56,depthWrite:false,blending:T.AdditiveBlending}));
+  level.add(beam,pool);beam.visible=pool.visible=false;
   root.visible = orb.visible = flash.visible = ring.visible = false;
   return {
     root,
@@ -169,7 +180,7 @@ function buildPatrol(civilPaint=null,panels=null) {
     lights,
     orb,
     flash,
-    ring,
+    ring,beam,pool,
     mode: 'off',
     time: 0,
     velocity: V(0, 0, 0),
@@ -179,13 +190,28 @@ function buildPatrol(civilPaint=null,panels=null) {
     aim: 0,
   };
 }
+function searchLight(f,x,y,locked){
+  const p=f.root.position,r=locked?3:5;
+  const h=height(x,y);
+  const n=V(height(x-.5,y)-height(x+.5,y),1,height(x,y+.5)-height(x,y-.5)).normalize();
+  const end=V(x,h+.1,-y),delta=p.clone().sub(end);
+  f.pool.visible=f.beam.visible=true;
+  f.pool.position.copy(end);f.pool.quaternion.setFromUnitVectors(V(0,0,1),n);
+  f.pool.scale.set(2*r,2*r,1);
+  f.beam.position.lerpVectors(end,p,.5);
+  f.beam.scale.set(r,delta.length(),r);
+  f.beam.quaternion.setFromUnitVectors(V(0,1,0),delta.normalize());
+  f.beam.material.opacity=locked?.12:.065;
+  f.ring.visible=locked;f.ring.position.copy(end);
+  f.ring.quaternion.copy(f.pool.quaternion);
+}
 function airGround(x, y) {
   let h = height(x, y);
   for (const b of nearby(x, y))
     if (b.levels && (inside(b.g, x, y) || boundary(b, x, y) < 3)) h = max(h, b.roofTop + 0.12);
   return h;
 }
-function chooseHover() {
+function chooseHover(player=searchPoint()) {
   // Prefer an open corridor near the character, circling over rooftops if needed.
   let best = -Infinity,
     spot;
@@ -222,7 +248,7 @@ function dispatch(dt) {
     f.mode = 'fly';
     f.time = 0;
     f.dest = chooseHover();
-    const x=player.x-100*sin(cam.yaw),y=player.y-100*cos(cam.yaw);
+    const x=searchPoint().x-100*sin(cam.yaw),y=searchPoint().y-100*cos(cam.yaw);
     f.root.position.set(x,max(f.dest.y+26,airGround(x,y)+14),-y);
     f.velocity.set(0, 0, 0);
     f.root.visible = true;
@@ -238,6 +264,7 @@ function dispatch(dt) {
     book.airHits = 0;
   }
   if (f.mode === 'off') return;
+  f.beam.visible=f.pool.visible=f.ring.visible=false;
   f.time += dt;
   const p = f.root.position;
   f.cool = max(0, f.cool - dt);
@@ -254,12 +281,20 @@ function dispatch(dt) {
     if(clearance<=p.y+15*dt){
       p.x=nx;p.z=nz;p.y=max(clearance,p.y+f.velocity.y*dt);
     }else p.y+=15*dt;
-    if (f.time < 8 && hypot(player.x - p.x, player.y + p.z) < 38) lastSeen = clock;
-    const course = atan2(player.x - p.x, player.y + p.z);
+    const lead=searchPoint();
+    const sx=lead.x+sin(f.time*1.25)*8,sy=lead.y+sin(f.time*1.93)*6;
+    const close=hypot(player.x-lead.x,player.y-lead.y)<(f.locked?6:3);
+    f.locked=false;
+    if((close||hypot(player.x-sx,player.y-sy)<5)&&!room&&!stormEffect(2)&&!inBush(player,level.userData.bushes)&&policeSight({x:p.x,y:-p.z},player,
+      (x,y,r,h)=>nearby(x,y).some(b=>b.levels&&b.roofTop>=h&&inside(b.g,x,y)),height,cars,p.y)){
+      lastSeen=clock;rememberScene();f.locked=true;
+    }
+    searchLight(f,f.locked?player.x:sx,f.locked?player.y:sy,f.locked);
+    const course = atan2(searchPoint().x - p.x, searchPoint().y + p.z);
     f.root.rotation.y = turn(f.root.rotation.y, -course + 0.72 + 0.26 * sin(clock * 0.65), damp(4, dt));
     f.body.rotation.z = 0.07 * sin(clock * 1.5);
     f.body.position.y = sin(clock * 1.7) * 0.32;
-    if (keys.KeyZ && f.cool <= 0 && !f.life && !player.robbing) {
+    if (keys.KeyZ && !player.inCar?.stuntRig && f.cool <= 0 && !f.life && !player.robbing) {
       f.life = 0.36;
       f.cool = 0.67;
       f.aim = 1.4;
@@ -315,8 +350,7 @@ function dispatch(dt) {
     f.flash.scale.setScalar(1 + (0.35 - f.hit) * 9);
     f.flash.material.opacity = f.hit * 2;
   }
-  f.ring.visible = f.mode === 'fly';
-  f.ring.position.set(player.x, floorY(player.x, player.y) + 0.06, -player.y);
+  if(f.mode!=='fly')f.locked=f.beam.visible=f.pool.visible=f.ring.visible=false;
   f.lights.forEach((v, i) => (v.visible = f.mode === 'fly' && floor(clock * 6) % 2 === i));
   const spin = dt * 24 * (f.mode === 'land' ? max(0, 1 - f.time / 4.5) : 1);
   f.rotor.rotation.y += spin;
@@ -344,5 +378,5 @@ function watchPatrol(dt) {
   label.textContent =
     f.mode === 'land'
       ? 'POLIISI  ·  Pakkolasku'
-      : 'Kopteri  ' + ('◆'.repeat(4 - book.airHits) + '◇'.repeat(book.airHits)) + ' · Pidä Z pohjassa';
+      : (f.locked?'Ilmapartio n\u00e4kee sinut  ':'Ilmapartio etsii  ') + ('◆'.repeat(4 - book.airHits) + '◇'.repeat(book.airHits)) + ' · Pidä Z pohjassa';
 }

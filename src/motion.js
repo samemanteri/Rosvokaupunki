@@ -10,6 +10,8 @@ function release() {
   jumpRequest = 0;
 }
 function stopMotion() {
+  player.wall=null;player.wallKick=0;
+  player.flying=player.landing=false;
   release();
   Object.assign(player, { vy: 0, jumpY: 0, vx: 0, vyPlanar: 0, robbing: null, speed: 0 });
 }
@@ -23,7 +25,7 @@ function intersectsCar(c, x, y, extra = 0.34) {
   );
 }
 function footBlocked(x, y) {
-  return room ? roomBlocked(x, y) : blocked(x, y) || cars.some((c) => intersectsCar(c, x, y, 0.26));
+  return room ? roomBlocked(x, y) : blocked(x, y,.34*max(1,player.visualSize||1)) || cars.some((c) => intersectsCar(c, x, y, 0.26));
 }
 function hull(x, y, a, bike = false,model=null) {
   if(model?.wheels){
@@ -90,6 +92,7 @@ function enterExitCar() {
   if (room || player.jumpY > 0.01 || player.robbing) return;
   let c = player.inCar;
   if (c) {
+    if(c.trick)return toast('Laskeudu ensin');
     if(c.alt>0)return toast('Laskeudu ensin · Shift');
     if (abs(c.speed) > 2.6) return toast('Pysäytä ajoneuvo ensin');
     for (let s of [-1, 1, -1.45, 1.45])
@@ -144,11 +147,18 @@ function enterExitCar() {
   player.y = c.y;
   saveGame();
 }
+let policeLead=null;
+function rememberScene(){
+  const p=room?exitSpot:player;
+  policeLead={x:p.x,y:p.y};
+  return policeLead;
+}
+function searchPoint(){return policeLead||rememberScene()}
 function wanted(levels = 1) {
   const oldStars = player.wanted;
   player.wanted = min(5, player.wanted + levels);
   if (player.wanted > oldStars) pendingPoster = true;
-  lastSeen = clock;
+  lastSeen = clock;rememberScene();
   syncCops();
 }
 function patrolHidden(pt){
@@ -180,7 +190,7 @@ function syncCops() {
     [peds, 'type', min(player.wanted, 3)],
   ]) {
     const current = list.filter((o) => o[k] === 'cop');
-    const focus=room?exitSpot:player;
+    const focus=player.wanted?searchPoint():player;
     current.sort((a,b)=>dist(a,focus)-dist(b,focus));
     current.forEach((o,i)=>{
       const chasing=i<count;
@@ -193,7 +203,7 @@ function syncCops() {
     current.length=min(count,current.length);
     if (current.length < count) {
       for (const r of roads) {
-        const d = dist(r, room ? exitSpot : player);
+        const d = dist(r, focus);
         if (list === peds) {
           // Sidewalks stay available even when all nearby road centres have cars.
           if (d < 55 || d > 155) continue;
@@ -285,6 +295,9 @@ function startRob() {
 function infinityMove(){
   return book.look?.worn?.outfit==='infinity'?1.5:1;
 }
+function stormPower(){
+ return !!stormRules.hero(book.look?.worn?.outfit)&&!room&&!player.inCar&&!player.stance&&poolDepth(player.x,player.y)<=0;
+}
 function updatePlayerFoot(dt) {
   const f = autoWalk ? 1 : driveAxis(),
     s = sideAxis(),
@@ -296,7 +309,18 @@ function updatePlayerFoot(dt) {
   if (!room&&!water)
     speed *= running ? (book.market.boost.juoksu > 0 ? 1.15 : 1) : book.market.boost.askel > 0 ? 1.2 : 1;
   if (onStairs()) speed = 1.46;
-  speed *= infinityMove();
+  if(water>.2||jumpRequest>0||onStairs())player.stance=0;
+  if(player.stance)speed=player.stance===1?1.22:.65;
+  speed *= running&&stormPower()?2:infinityMove();
+  if(player.flying&&!stormRules.hero(book.look?.worn?.outfit))player.landing=true;
+  const turbo=running&&stormPower()&&!onStairs();
+  if(player.flying)speed=running?stormRules.boost:16;
+  else if(turbo)speed=stormRules.sprint;
+  if(stormEffect(0))speed=max(speed,34);
+  if(running&&!player.flying&&!water&&!onStairs()){
+    if(book.market.hunger>=80)speed*=.85;
+    if(book.market.thirst>=80)speed*=.8;
+  }
   if (player.robbing) {
     const a = player.robbing;
     a.t += dt;
@@ -327,36 +351,74 @@ function updatePlayerFoot(dt) {
   }
   const ux = (sin(cam.yaw) * f + cos(cam.yaw) * s) / len,
     uy = (cos(cam.yaw) * f - sin(cam.yaw) * s) / len;
+  const wall=running&&f>0&&!player.flying&&!player.stance&&!room&&!water&&!player.robbing&&
+    book.look.worn.outfit==='koko'&&!(player.wallKick>clock)&&
+    stormRules.wallAt(player,cam.yaw,nearby,floorY(player.x,player.y));
+  if(wall&&(player.wall||player.jumpY<.45)&&!jumpRequest&&player.jumpY+dt*6<wall.top){
+    player.wall=wall;player.heading=wall.a;
+    player.vx=player.vyPlanar=player.vy=0;player.speed=6;
+    player.jumpY+=6*dt;return;
+  }
+  if(player.wall){
+    if(!player.flying&&(jumpRequest||wall)){
+      player.wallKick=clock+.42;player.wallYaw=player.wall.a+PI;
+      player.vy=jumpRequest?7:4;jumpRequest=0;
+    }
+    player.wall=null;
+  }
   const slope = room ? 0 : floorY(player.x + ux, player.y + uy) - floorY(player.x, player.y);
-  speed *= clamp(1 - slope * 1.35, 0.67, 1.1);
+  if(!turbo&&!player.flying)speed *= clamp(1 - slope * 1.35, 0.67, 1.1);
   const factor = damp(player.jumpY ? 4 : water>.55 ? 3.2 : 14, dt);
   player.vx = mix(player.vx, ux * speed, factor);
   player.vyPlanar = mix(player.vyPlanar, uy * speed, factor);
+  if(player.flying&&!f&&!s)player.heading=turn(player.heading,cam.yaw,damp(10,dt));
   if (f || s) player.heading = turn(player.heading, atan2(ux, uy), damp(15, dt));
+  if(player.wallKick>clock&&!player.flying){
+    player.vx=sin(player.wallYaw)*7;player.vyPlanar=cos(player.wallYaw)*7;
+    player.heading=player.wallYaw;
+  }
   const x = player.x,
     y = player.y,
     nx = x + player.vx * dt,
     ny = y + player.vyPlanar * dt;
-  if (!footBlocked(nx, y)) player.x = nx;
-  else player.vx = 0;
-  if (!footBlocked(player.x, ny)) player.y = ny;
-  else player.vyPlanar = 0;
-  if (room?.plan) homeStep();
+  const steps=Math.max(1,Math.ceil(hypot(nx-x,ny-y)/.22));
+  for(let n=0;n<steps;n++){
+    const dx=player.vx*dt/steps,dy=player.vyPlanar*dt/steps;
+    if(!stormBlocked(player.x+dx,player.y))player.x+=dx;else player.vx=0;
+    if(!stormBlocked(player.x,player.y+dy))player.y+=dy;else player.vyPlanar=0;
+  }
   player.speed = hypot(player.x - x, player.y - y) / dt;
+  if(player.emote!=null){
+    if(f||s||jumpRequest||player.flying||player.jumpY||player.down||player.stance||player.robbing||activeEntrance||player.speed>.32)player.emote=null;
+    else {
+      const travel=gestureTravel(player.emote,clock-player.emoteStart,player.heading);
+      if(travel){
+        const tx=player.x+travel[0]*dt,ty=player.y+travel[1]*dt;
+        if(!footBlocked(tx,ty)){player.x=tx;player.y=ty}
+      }
+    }
+  }
+  if (room?.plan) homeStep();
+  if(player.flying){
+    player.z=player.jumpY;
+    stormRules.fly(player,flightLift(),dt,stormClearance(player.x,player.y)|| (footBlocked(player.x,player.y)?3:0),running);
+    player.jumpY=player.z;delete player.z;delete player.vz;player.vy=jumpRequest=0;return;
+  }
   if (jumpRequest > 0 && !player.jumpY && !onStairs() && water<.45 && room?.civic !== 'pool') {
-    player.vy = Math.sqrt(infinityMove()) * (room ? 3.5 : 4.65 * (book.market.boost.hyppy > 0 ? 1.1 : 1));
+    player.vy = Math.sqrt(stormPower()?3:infinityMove()) * (room ? 3.5 : 4.65 * (book.market.boost.hyppy > 0 ? 1.1 : 1));
     jumpRequest = 0;
   }
   jumpRequest = max(0, jumpRequest - dt);
   if (player.vy || player.jumpY) {
     player.vy -= 11.5 * dt;
+    if(stormEffect(7))player.vy=max(-2,player.vy);
     player.jumpY = max(0, player.jumpY + player.vy * dt + floorY(x, y) - floorY(player.x, player.y));
     if (!player.jumpY) player.vy = 0;
   }
 }
 // Stock top speed on level pavement, in km/h.
 function carMaxKmh(m) {
-  if(m?.bodyNo!=null)return m.kmh;
+  if(m?.edition||m?.bodyNo!=null)return m.kmh;
   if(m?.infinity)return 500;
   if(m?.hakker)return 390;
   if(m?.special===0)return 225;
@@ -389,9 +451,10 @@ function drive(c, dt) {
     drive(c,dt/2);drive(c,dt/2);return;
   }
   const bike = c.kind === 'bike';
-  let throttle = driveAxis(),
-    steer = sideAxis(),
-    brake = keys.Space,
+  if(c.stuntRig)tickTrick(c,dt);
+  let throttle = c.trick?0:driveAxis(),
+    steer = c.trick?0:sideAxis(),
+    brake = !c.trick&&keys.Space,
     v = c.speed/scale;
   const opposing = throttle * v < 0;
   const low=c.model?.offroad&&c.lowRange;
@@ -399,20 +462,21 @@ function drive(c, dt) {
     braking = (hasPart(c, 'brake') ? 1.3 : 1)*(c.model?.brakes??1);
   const power = throttle * v < 0 ? 14 * braking : throttle < 0 ? 4.7 : (bike ? 11.2 : 10.6) * boost * (c.model?.power??1);
   const slope = height(c.x + sin(c.heading), c.y + cos(c.heading)) - height(c.x, c.y);
-  const top=low?32/3.6:c.model?.infinityBike||c.model?.wheels ? c.model.kmh/3.6 : (bike?36:carMaxKmh(c.model)/3.6)*(c.model?.hakker||c.model?.infinity?1:boost);
-  const drag=(bike&&!c.model?.infinityBike&&!c.model?.wheels||v<0) ? .011 : ((bike?11.2:10.6)*boost*(c.model?.power??1)-.32)*.92/(top*top);
+  const ratedBike=bike&&Number.isFinite(c.model?.kmh);
+  const top=low?32/3.6:ratedBike ? c.model.kmh/3.6 : (bike?36:carMaxKmh(c.model)/3.6)*(c.model?.hakker||c.model?.infinity?1:boost);
+  const drag=(bike&&!ratedBike||v<0) ? .011 : ((bike?11.2:10.6)*boost*(c.model?.power??1)-.32)*.92/(top*top);
   v += (power * throttle - drag * v * abs(v) - slope * (abs(v) > 0.4 ? (low?1.8:6) : 0)) * dt;
   v = Math.sign(v) * max(0, abs(v) - dt * (brake ? 20 * braking : throttle ? 0.32 : 1.4));
   v = scale*clamp(v, bike ? -3.5 : -8, top);
   v*=Math.exp(-lakeDepth(c.x,c.y)*dt*2.7);
   if (limiter && v > limitKmh / 3.6) v = max(limitKmh / 3.6, c.speed - 13 * dt);
   c.steer = mix(c.steer, (steer * (c.model?.turning??1) * (bike ? 0.46 : 0.57)) / (1 + (bike ? 0.125 : 0.075) * abs(v)), damp(8, dt));
-  const rate = traction(c, v, (v * Math.tan(c.steer)) / (bike ? 1.48 : 2.69), steer, brake, opposing, dt);
+  const rate = c.trick?0:traction(c, v, (v * Math.tan(c.steer)) / (bike ? 1.48 : 2.69), steer, brake, opposing, dt);
   v *= Math.exp(-abs(c.slip) * (v > 0 && c.drift && driftTuned(c) ? 0.30 : 0.56) * dt);
   let a = c.heading + rate * dt;
   c.roll = mix(
     c.roll,
-    bike&&!c.model?.wheels ? -clamp(atan2(rate * v, 12), -0.47, 0.47) : clamp(rate * v * 0.005, -0.07, 0.07),
+    bike&&!c.model?.wheels&&!c.model?.sideways&&c.model?.lightRide!=='trike' ? -clamp(atan2(rate * v, 12), -0.47, 0.47) : clamp(rate * v * 0.005, -0.07, 0.07),
     damp(5, dt),
   );
   const path = a + c.slip;
@@ -438,6 +502,7 @@ function drive(c, dt) {
     else toast('Valotolppa kaatui', 1350);
   }
   if (impact || hit) {
+    if(c.trick)c.trick.failed=true;
     if (book.work?.type === 5 && abs(v) > 0.05) stopWork('Tarkkuusajo päättyi törmäykseen');
     c.speed = -v * 0.16;
     stopSkid(c);
@@ -464,7 +529,7 @@ function drive(c, dt) {
     c.heading = a;
     c.x = x;
     c.y = y;
-    tyrePrints(c);
+    if(!c.trick)tyrePrints(c);
   }
   player.x = c.x;
   player.y = c.y;
@@ -529,6 +594,7 @@ function chauffeur(c,dt){
  Object.assign(c,{x:u,y:v,heading:a});Object.assign(player,{x:u,y:v,heading:a});
 }
 function autoStep(c, dt) {
+  if(c.iceUntil>clock){c.speed=0;return}
   if (c.wait > 0) {
     c.wait -= dt;
     return;
@@ -545,8 +611,8 @@ function autoStep(c, dt) {
       if (!n) return;
     }
   }
-  const tx = cop ? player.x : c.next[0],
-    ty = cop ? player.y : c.next[1];
+  const tx = cop ? searchPoint().x : c.next[0],
+    ty = cop ? searchPoint().y : c.next[1];
   const course=atan2(tx-c.x,ty-c.y)+(c.retiring?PI:0);
   let a = turn(c.heading,course,damp(cop?3:6,dt));
   let speed = cop ? (c.retiring?8:11+player.wanted) : c.baseSpeed;
@@ -607,6 +673,7 @@ function walkPed(p, dt) {
     p.down = max(0, p.down - dt);
     return;
   }
+  if(p.zapAim>0&&player.wanted>=2){p.speed=0;return}
   let cop = p.type === 'cop';
   if (
     (p.fan !== undefined && p.stayUntil > clock && !p.flee && !player.wanted && dist(p, player) < 7) ||
@@ -630,7 +697,11 @@ function walkPed(p, dt) {
   }
   else if (p.flee > 0) p.flee = max(0, p.flee - dt);
   else if(cop&&p.detourUntil>clock)p.heading+=dt*3;
-  else if (cop) p.heading = turn(p.heading, atan2(player.x - p.x, player.y - p.y)+(p.retiring?PI:0), damp(7, dt));
+  else if (cop) {
+    const lead=searchPoint();
+    if(!p.retiring&&dist(p,lead)<1){p.heading+=dt*1.35;p.speed=0;return}
+    p.heading=turn(p.heading,atan2(lead.x-p.x,lead.y-p.y)+(p.retiring?PI:0),damp(7,dt));
+  }
   else if (pedDecision(p,dt)) return;
   let speed = strolling?1.46:cop ? 4.25 : p.flee > 0 ? 4.6 : p.mind.pace;
   const x = p.x + sin(p.heading) * speed * dt,
@@ -651,23 +722,60 @@ function walkPed(p, dt) {
   }
 }
 function updateWanted(dt) {
-  if (!player.wanted) return;
+  if (!player.wanted){for(const p of peds)p.zapAim=0;return}
   let nearest = Infinity;
-  for (let p of peds) if (p.type === 'cop' && p.chasing && p.down <= 0) nearest = min(nearest, dist(p, player));
-  for (let c of cars) if (c.ctrl === 'cop'&&c.chasing) nearest = min(nearest, dist(c, player) - 1.4);
-  if (nearest < 32) lastSeen = clock;
-  alertTime = nearest < 1.8 && abs(player.inCar?.speed || 0) < 2 ? alertTime + dt : 0;
+  const concealed=room||stormEffect(2)||inBush(player,level.userData.bushes);
+  for(const p of peds)if(p.type==='cop'){
+    const visible=p.down<=0&&!concealed&&policeSight(p,player,blocked,height,cars);
+    policeStun(p,dt,visible);
+    if(visible)nearest=min(nearest,dist(p,player));
+  }
+  for (let c of cars) if (c.ctrl === 'cop'&&!concealed&&policeSight(c,player,blocked,height,cars)) nearest = min(nearest, dist(c, player) - 1.4);
+  if (Number.isFinite(nearest)){lastSeen=clock;rememberScene()}
+  alertTime = player.jumpY<2 && nearest < 1.8 && abs(player.inCar?.speed || 0) < 2 ? alertTime + dt : 0;
   if (alertTime > 1.3) {
     arrest();
-  } else if (clock - lastSeen > 15) {
+  } else if (clock - lastSeen >= stormRules.starSeconds) {
     player.wanted--;
     syncCops();
     lastSeen = clock;
     saveGame();
   }
 }
+function zapArc(from,to){
+  const points=[];
+  for(let i=0;i<=16;i++){
+    const t=i/16,x=mix(from.x,to.x,t),y=mix(from.y,to.y,t);
+    points.push(V(x+.055*sin(i*9),mix(height(from.x,from.y)+1.2,height(to.x,to.y)+.93,t)+.065*sin(i*5),-y));
+  }
+  const arc=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),32,.023,4,false),
+    new T.MeshBasicMaterial({color:0x84faff}));
+  level.add(arc);tone(165,.16,.23,'sawtooth');
+  setTimeout(()=>{arc.parent?.remove(arc);arc.geometry.dispose();arc.material.dispose()},220);
+}
+function useStunner(){
+  if(room||player.inCar||player.jumpY||player.robbing||player.down||player.stance||finder.open)
+    return toast('Käytä lamautinta seisten kadulla');
+  if(player.zapReady>clock)return toast('Lamautin latautuu');
+  const target=stunTarget(player,cam.yaw,peds,blocked,height,cars);
+  if(!target)return toast('Tähtää kohti hahmoa · enintään 8 m');
+  player.heading=cam.yaw;player.zapReady=clock+5;
+  zapArc(player,target);target.down=3;target.speed=0;target.zapAim=0;
+  wanted(1);toast('Lamautettu 3 s · +1 tähti');
+}
+function policeStun(p,dt,visible){
+  const d=dist(p,player);
+  if(!visible||stormEffect(1)||player.wanted<2||player.inCar||player.jumpY||player.safeUntil>clock||
+     p.zapReady>clock||d<2||d>7){p.zapAim=0;return}
+  p.zapAim=(p.zapAim||0)+dt;
+  if(p.zapAim<.55)return;
+  p.zapAim=0;p.zapReady=clock+9;player.safeUntil=clock+7;
+  zapArc(p,player);stopMotion();jumpRequest=0;player.down=1.6;
+  player.stance=0;player.strikePending=false;autoWalk=false;
+  toast('Poliisi lamautti sinut');
+}
 function canStrike(){
-  return ready&&!paused&&!room&&!player.inCar&&!player.robbing&&!finder.open&&!tour.site&&
+  return ready&&!player.down&&!paused&&!room&&!player.inCar&&!player.robbing&&!finder.open&&!tour.site&&
     !player.jumpY&&poolDepth(player.x,player.y)<.2&&clock-(player.strikeAt??-1)>.48;
 }
 function strikeStep(){
@@ -694,6 +802,8 @@ function strikeStep(){
 }
 function step(dt) {
   clock += dt;
+  player.down=max(0,(player.down||0)-dt);
+  if(player.inCar)player.stance=player.low=player.flat=0;
   strikeStep();
   disputeStep(dt);
   if (!book.prefs.freeze) book.prefs.hour = (book.prefs.hour + dt / 120) % 24;
@@ -704,7 +814,7 @@ function step(dt) {
   if(player.inCar?.pilot)chauffeur(player.inCar,dt);
   else if(player.inCar?.craft)pilotCraft(player.inCar,dt);
   else if (player.inCar) drive(player.inCar, dt);
-  else updatePlayerFoot(dt);
+  else if(!player.down)updatePlayerFoot(dt);
   if(room?.garage&&room.bay.deed.dig===3&&stepRamp(dt))return;
   trackStep(dt, hypot(player.x - px, player.y - py));
   if (room) {
@@ -721,20 +831,26 @@ function step(dt) {
   animateStreetlights(dt);
 }
 function updateCamera(dt) {
+  if(!player.flying&&!room)cam.pitch=clamp(cam.pitch,-.06,.78);
   if (player.inCar) cam.yaw = turn(cam.yaw, player.heading + cam.orbit, damp(7, dt));
   const craft=player.inCar?.craft?player.inCar:null;
   const balcony=onBalcony();
-  const d = room?.rampRide?5.4:balcony && viewMode()===1 ? cam.dist*1.65 : craft?cam.dist+craft.model.l*1.6:room && !room.bunker && !balcony ? min(cam.dist, 3.8) : cam.dist + (player.inCar ? 2 : 0);
+  const bodySize=player.inCar||room?1:player.visualSize||1;
+  const zoomScale=min(1,bodySize/.45);
+  const clip=.055*zoomScale;
+  if(camera.near!==clip){camera.near=clip;camera.updateProjectionMatrix()}
+  const d = player.wall?3.15*max(.7,bodySize)*zoomScale:room?.rampRide?5.4:balcony && viewMode()===1 ? cam.dist*1.65 : craft?cam.dist+craft.model.l*1.6:room && !room.bunker && !balcony ? min(cam.dist, 3.8) : cam.dist*max(.65,bodySize)*zoomScale + (player.inCar ? 2 : 0);
   let look = V(
     player.x,
     (room && !room.plan && !room.bunker ? 0 : floorY(player.x, player.y)) +
-      (room?.civic ? 1.3 : player.inCar ? 1.18 : 1.17) +
-      player.jumpY * 0.62 + (!room&&!player.inCar?lakeDepth(player.x,player.y)*.25:0),
+      (room?.civic ? 1.3 : player.inCar ? 1.18 : bodySize*(1.17-.78*stanceDrop(player))) +
+      player.jumpY * (bodySize<.45||player.flying||player.jumpY>2?1:.62) + (!room&&!player.inCar?lakeDepth(player.x,player.y)*.25:0),
     -player.y,
   );
   if(craft)look.y+=craft.alt+craft.model.eye*.42-.5;
-  const mode = viewMode();
-  const viewYaw = mode === 1 ? player.heading + PI + (player.inCar ? cam.orbit : 0) : cam.yaw;
+  if(player.inCar?.trick)look.y+=trickHeight(player.inCar.trick)*.5;
+  const mode = player.inCar?.trick?0:viewMode();
+  const viewYaw = player.wall&&mode!==2?player.heading-.96:mode === 1 ? player.heading + PI + (player.inCar ? cam.orbit : 0) : cam.yaw;
   const pitch = room?.rampRide?(room.rampRide.out?.09:.31):room && !balcony ? max(room.civic ? 0.31 : 0.41, cam.pitch) : cam.pitch,
     v = V(-sin(viewYaw) * cos(pitch), sin(pitch), cos(viewYaw) * cos(pitch));
   let reach = d;
@@ -746,22 +862,22 @@ function updateCamera(dt) {
     if (
       room?.plan
         ? homeCameraHit(layoutNow(), x, y, z)
-        : (room ? roomBlockedCamera(x, y) : craft?.alt>3?airGround(x,y)>z:blocked(x, y, 0.46)) || floorY(x, y) + 0.32 > z
+        : (room ? roomBlockedCamera(x, y) : craft?.alt>3||player.flying?airGround(x,y)>z:blocked(x, y, 0.46)) || floorY(x, y) + 0.32*zoomScale > z
     ) {
       reach = max(0.16, i - 0.22);
       break;
     }
   }
-  cam.reach = min(reach, mix(cam.reach ?? reach, reach, damp(9, dt)));
+  cam.reach = zoomScale<1?reach:min(reach, mix(cam.reach ?? reach, reach, damp(9, dt)));
   camera.position.copy(look).addScaledVector(v, cam.reach);
   if (room && !balcony) camera.position.y = min(room.plan ? room.plan.floors * homeRise - 0.19 : room.bunker?7.6:3.21, camera.position.y);
   if(balcony && mode===1)look.y-=min(3,cam.reach*.2);
   camera.lookAt(look);
-  player.group.visible = !player.inCar && cam.reach > (balcony?2:1.47);
+  player.group.visible = !player.inCar && cam.reach > (balcony?2:1.47*zoomScale);
   const ride = player.inCar;
   const bikeEyes = mode === 2 && ride?.kind === 'bike';
   const carEyes = mode === 2 && ride?.kind === 'car';
-  const fov = bikeEyes ? 85 : carEyes ? 72 : 60;
+  const fov = stormEffect(10)?30:bikeEyes ? 85 : carEyes ? 72 : 60;
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -785,7 +901,7 @@ function updateCamera(dt) {
       -ride.heading - cam.orbit,ride.body.rotation.z*.4,'YXZ');
   } else if (mode === 2) {
     player.group.visible = false;
-    camera.position.set(player.x, floorY(player.x,player.y) + player.jumpY + 1.62 - (room?0:lakeDepth(player.x,player.y)), -player.y);
+    camera.position.set(player.x, floorY(player.x,player.y) + player.jumpY + bodySize*(1.62 - stanceDrop(player)*1.12 - (player.flat||0)*.47) - (room?0:lakeDepth(player.x,player.y)), -player.y);
     camera.rotation.set(-(finder.open ? finder.pitch : cam.eyePitch || 0), -cam.yaw, 0, 'YXZ');
   }
   sky.position.copy(camera.position);
@@ -793,6 +909,8 @@ function updateCamera(dt) {
   sun.position.copy(look).add(V(-54, 54, 33));
 }
 function roomBlockedCamera(x, y) {
+  if(room?.lower&&y< -23.6)return true;
+  if(room?.bunker&&abs(x-19)<2.5&&y>11.8&&y<16.2)return roomBlocked(x,y,.16);
   if(room?.bunker&&y< -23.6)return rampBlocked(x,y,.19);
   if(room?.bunker)return abs(x)>31.6||abs(y)>23.6;
   return abs(x) > 4.67 || abs(y) > 4.19;

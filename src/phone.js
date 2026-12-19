@@ -248,6 +248,10 @@ function openPhone(app = '', more = false) {
   if(app==='Kuoripaja')cases.hidden=true;
   btn(bar, 'Sulje ×', resume).id = 'phone-close';
   function dock() {
+    if(window.NET_ACCOUNT){
+      if(app)btn(root,'‹ Koti',()=>openPhone()).id='phone-home';
+      return;
+    }
     const r = ui(root, 'div', '', 'ph-dock');
     if (app) btn(r, '‹ Koti', () => openPhone('', backPage)).id = 'phone-home';
     else btn(r, 'Ohjeet', () => phoneLaunch(() => openMenu(false))).id = 'phone-guide';
@@ -301,6 +305,11 @@ function openPhone(app = '', more = false) {
   btn(root, '♫  Musiikki' + (radio.audio.paused ? '' : '  ·  ' + radioSong().name), () =>
     openPhone('Musiikki'),
   ).id = 'app-music';
+  if(window.NET_ACCOUNT){
+    for(const name of ['Muistio','Pelit','Laskin','Kuoripaja'])btn(root,name,()=>openPhone(name));
+    btn(root,'Galleria',()=>phoneLaunch(()=>openGallery('phone')));
+    return;
+  }
   const readyCount=cityGoals.filter((g,i)=>!book.season.paid[i]&&g[2]()>=1).length;
   const goalBtn=btn(root,'🏆  Haasteet · '+(readyCount?readyCount+' palkintoa odottaa':'40 tavoitetta'),()=>openPhone('Haasteet'));
   goalBtn.id='app-goals';goalBtn.style.cssText='width:100%;padding:9px 14px;text-align:left;background:#ffcf79;color:#302119;margin-top:6px;border-radius:12px';
@@ -416,6 +425,7 @@ function phoneNotes(body) {
   const status = ui(body, 'p', field.value.length + ' / 1 200');
   field.oninput = () => {
     book.memo = field.value.slice(0, 1200);
+    if(window.NET_ACCOUNT)store('networkMemo',book.memo);
     status.textContent =
       book.memo.length + ' / 1 200 · ' + (saveGame() ? 'Tallennettu' : 'Tallennus estetty');
   };

@@ -1,0 +1,36 @@
+<!doctype html><html lang="fi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosvokaupunki | Verkkopeli</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 70% 0,#244764,#101b31 60%,#0b1021);display:grid;place-items:center;color:#fff;font:16px system-ui}
+main{width:min(94vw,420px);padding:30px;background:#102133;border:1px solid #436174;border-radius:22px;box-shadow:0 25px 65px #0005}h1{font-size:clamp(22px,6vw,32px);letter-spacing:-1px;margin:6px 0 15px}
+small{color:#7feac4;letter-spacing:2px;font-weight:bold}p{font-size:14px;color:#bfccda}label{display:block;font-size:14px;margin-top:12px}
+input,button{width:100%;border-radius:9px;padding:12px;font:inherit;border:1px solid #456782;color:white;background:#0a1828;margin-top:6px}
+button{font-weight:bold;cursor:pointer;background:#ffca65;color:#142136;border:none;margin-top:20px}button+button{color:#92edd2;background:none;margin:4px 0}output{color:#ffbda0;font-size:14px}
+</style><main><small>● VERKKOPELI</small><h1>Rosvokaupunki</h1>
+<p>Tapaa muita pelaajia kaupungilla. Verkkopelin edistyminen tallentuu omalle tilillesi. Käyttäjänimi näkyy muille pelaajille.</p>
+<form method="post" action="/api/login"><label>Pelaajanimi<input required name="name" autocomplete="username" minlength="3" maxlength="20" pattern="[a-zA-Z0-9_]{3,20}" title="3–20 merkkiä, kirjaimet a–z, numerot ja alaviiva"></label>
+<label>Salasana · vähintään 12 merkkiä<input required name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128"></label>
+<div hidden id="extra"><label>Kutsukoodi<input name="invite" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pyydä koodi pelin ylläpitäjältä"></label>
+<p>Käytä yksilöllistä salasanaa ja tallenna se salasananhallintaan. Salasanan palautus ei ole vielä käytössä.</p></div>
+<button id="go">Kirjaudu</button><button type="button" id="switch">Luo uusi tili</button><output role="alert"></output></form></main>
+<script>
+const form=document.querySelector('form'),msg=document.querySelector('output'),toggle=document.querySelector('#switch');
+let register=false;
+toggle.onclick=()=>{
+ register=!register;document.querySelector('#extra').hidden=!register;
+ document.querySelector('#go').textContent=register?'Luo tili':'Kirjaudu';
+ toggle.textContent=register?'Minulla on jo tili':'Luo uusi tili';
+ form.elements.password.autocomplete=register?'new-password':'current-password';msg.textContent='';
+};
+form.onsubmit=async e=>{
+ e.preventDefault();msg.textContent='Odota hetki…';form.querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{
+  const res=await fetch(register?'/api/register':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+  if(res.ok)return location.replace('/');
+  const reason=await res.json().catch(()=>({}));
+  msg.textContent=reason.error==='invite'?'Kutsukoodi puuttuu tai on väärä. Kopioi koko koodi tiedostosta Kutsukoodi.txt. Isot ja pienet kirjaimet merkitsevät.':
+    ({400:'Tarkista nimi ja salasanan pituus.',401:'Tarkista pelaajanimi ja salasana.',403:'Avaa peli alkuperäisestä palvelinosoitteesta.',409:'Nimi on jo käytössä. Kirjaudu tai valitse toinen nimi.',429:'Liian monta yritystä. Odota minuutti.'})[res.status]||'Palvelinvirhe. Yritä myöhemmin uudelleen.';
+ }catch{msg.textContent='Yhteys katkesi.'}
+ finally{form.querySelectorAll('button').forEach(b=>b.disabled=false)}
+};
+</script></html>

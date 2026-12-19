@@ -61,15 +61,22 @@ function facade(style) {
       box(x - 11, a - 8, w + 22, h + 21, '#231c1938');
       box(x - 6, a - 5, w + 12, h + 12, '#efe5c9');
       box(x, a, w, h, '#39332c');
+      const cast=c.createLinearGradient(0,a+h+8,0,a+h+36);
+      cast.addColorStop(0,'#30211b66');cast.addColorStop(1,'#30211b00');
+      box(x-11,a+h+8,w+22,27,cast);
       let grad = c.createLinearGradient(0, a, 0, a + h);
       grad.addColorStop(0, '#1d303a');
       grad.addColorStop(0.14, '#496171');
       grad.addColorStop(0.6, pick(['#98b1c6', '#83a0b0', '#465966', '#52616c']));
       grad.addColorStop(0.62, '#34414a');
       grad.addColorStop(1, '#243036');
-      box(x + 5, a + 4, w - 10, h - 8, rand() < 0.12 ? '#edb974' : grad);
+      box(x + 5, a + 4, w - 10, h - 8, rand() < 0.12 ? '#667282' : grad);
       if (rand() < 0.52) for (let k = 5; k < range(28, 78); k += 4) box(x + 6, a + k, w - 12, 2, '#dcd3b757');
       for (let j = 0; j < 2; j++) box(x + 6 + j * (w - 21), a + 5, 10, h - 10, '#e5debd55');
+      const veil=c.createLinearGradient(x,a,x+w,a);
+      veil.addColorStop(0,'#10162099');veil.addColorStop(.14,'#10162000');
+      veil.addColorStop(.91,'#10162000');veil.addColorStop(1,'#10162066');
+      box(x+5,a+4,w-10,h-8,veil);
       box(x + w / 2 - 3, a, 6, h, '#ded8c4');
       box(x, a + h * 0.31, w, 5, '#ded8c4');
       box(x - 13, a + h + 8, w + 26, 6, '#4c403a66');
@@ -102,6 +109,25 @@ function footprints() {
     buildings.push(b);
     indexBlock(b);
   }
+}
+function coverBushes(){
+  const sites=[],rng=prng(8317+floor(world.lat*10000));
+  const candidates=roads.filter(r=>r.len>12);
+  for(let i=0;i<1400&&sites.length<175&&candidates.length;i++){
+    const r=candidates[floor(rng()*candidates.length)],along=(rng()-.5)*(r.len-6);
+    const offset=(rng()<.5?-1:1)*(r.w/2+4.4+rng()*3);
+    const x=r.x+along*sin(r.angle)+offset*cos(r.angle);
+    const y=r.y+along*cos(r.angle)-offset*sin(r.angle);
+    if(max(abs(x),abs(y))>490||blocked(x,y,1.65)||sites.some(b=>hypot(b.x-x,b.y-y)<9))continue;
+    if(roads.some(s=>abs(x-s.x)+abs(y-s.y)<s.len+s.w+8&&segment(x,y,s.a,s.b)<s.w/2+3.1))continue;
+    if(world.water.some(g=>inside(g,x,y)))continue;
+    sites.push({x,y});
+  }
+  return sites;
+}
+function inBush(p,sites){
+  return !p.spa&&!p.inCar&&(!p.kind||p.kind==='foot')&&!p.jumpY&&!p.z&&
+    (p.stance===1||p.stance===2)&&sites.some(b=>(b.x-p.x)**2+(b.y-p.y)**2<=1);
 }
 function buildings3D() {
   const walls = [batch(), batch()],
@@ -144,9 +170,13 @@ function buildings3D() {
     );
     for (let face of faces) roof.tri(...face.map((i) => [g[i][0], top, -g[i][1]]), roofColor);
   }
-  walls.forEach((v, i) => v.emit(facade(i)));
+  walls.forEach((v,i)=>{
+    const wall=v.emit(facade(i));
+    if(wall)finishFacade(wall.material,i);
+  });
   level.userData.groundWindows = facade(2);
-  trim.emit();
+  const plinth=trim.emit();
+  if(plinth)finishFacade(plinth.material,2);
   roof.emit();
 }
 function stand(g, m, entries, shadow = true) {
@@ -175,9 +205,14 @@ function leafTexture() {
       x = 128 + cos(a) * r * (96 + sin(a * 7) * 14 + cos(a * 13) * 11),
       y = 128 + sin(a) * r * (99 + sin(a * 9) * 19);
     let l = clamp(25 + (1 - y / 256) * 58 + range(-22, 25), 12, 92);
-    c.fillStyle = 'hsl(72,34%,' + l + '%)';
+    c.fillStyle = 'hsl('+(74+12*sin(a*8))+',31%,' + l + '%)';
     c.beginPath();
-    c.ellipse(x, y, range(2, 8), range(2, 5), a, 0, TAU);
+    const w=range(3,8),h=range(1.7,4.6);
+    c.ellipse(x,y,w,h,a,0,TAU);
+    c.fill();
+    c.fillStyle='rgba(243,255,194,.23)';
+    c.beginPath();
+    c.ellipse(x,y,w*.84,.48,a,0,TAU);
     c.fill();
   }
   return texture(c);
@@ -250,6 +285,20 @@ function scenery() {
   const lam = (c) => new T.MeshLambertMaterial({ color: col(c) });
   stand(new T.CylinderGeometry(0.34, 0.62, 1, 7), lam(0x604634), wood);
   const leaf = new T.MeshLambertMaterial({ map: leafTexture(), side: T.DoubleSide, alphaTest: 0.49 });
+  const rng=prng(832);
+
+  for(const {x,y} of level.userData.bushes){
+    const tint=[0x83a957,0x67965a,0x96a956,0x75a269][floor(rng()*4)];
+    for(let i=0;i<10;i++){
+      const a=i*2.4,r=i<3?.36:1.04;
+      const u=x+r*sin(a),v=y+r*cos(a),h=height(u,v);
+      const size=(i<3?1.88:1.55)+rng()*.34;
+      const edge=i<3?.28:.49;
+      leaves.push([u+edge*sin(a),h+.43,-v-edge*cos(a),1.85,1.35,1,a,0x608143]);
+      for(let j=0;j<3;j++)leaves.push([u,h+size*.34,-v,1.91,size,1,a+j*PI/3,tint]);
+    }
+  }
+
   stand(new T.PlaneGeometry(), leaf, leaves);
   level.userData.lighting = {
     poles,

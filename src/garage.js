@@ -157,13 +157,15 @@ function repaint(kind, paint) {
 }
 function parkingSpot(kind,id=activeId(kind)) {
   const bike = kind === 'bike';
+  const model=urbanRides.find(m=>m.id===id)||trailModel(id);
   for (let r of [2.4, 3.35, 4, 5.7, 7.5, 10, 14])
     for (let i = 0; i < 16; i++) {
       const a = cam.yaw + (i * PI) / 8;
       const x = player.x + r * sin(a),
         y = player.y + r * cos(a);
       for (const heading of [cam.yaw + PI / 2, cam.yaw, a + PI / 2]) {
-        const test = { x, y, heading, kind,model:trailModel(id) };
+        const test = { x, y, heading, kind,model };
+        if(model?.lightRide&&hull(x+.65*sin(heading),y+.65*cos(heading),heading,true,model))continue;
         if (lakeDepth(x,y)>.05 || intersectsCar(test, player.x, player.y, 0.65) || hull(x, y, heading, bike,test.model)) continue;
         if (cars.some((c) => c.rideId!==id && dist(c, test) < (bike ? 3.7 : 4.95))) continue;
         if (peds.some((p) => intersectsCar(test, p.x, p.y, 0.5))) continue;
@@ -261,6 +263,7 @@ function showOffers(message = '') {
   root.prepend(palaceButton);
   const count=Object.keys(property.collection).filter(id=>ownsModel(id,'car')).length;
   if(count)button(root,'Omat autot · '+count,()=>fleetShop(true),'buy').id='my-cars';
+  button(root,'Esinekauppa · 102 käyttöesinettä',()=>{resume();openInventory('Esineet')},'buy').id='tool-shop';
   button(root, 'Lähikauppa · Ruoka ja eväät', marketPage, 'buy').id = 'grocery';
   button(root,'Vaatekauppa · Sovita ja osta',()=>{resume();openFitting(true)},'buy').id='clothes-shop';
   button(root,'Lemmikkikauppa · Koira, kissa ja kani',()=>petShop(),'buy').id='pet-shop';
@@ -400,6 +403,7 @@ function driftSwitch(parent, kind) {
   parent.appendChild(b);
 }
 function openShop() {
+  $('shop').querySelector('h1').textContent='Kauppa, koti ja talli';
   if (inCustody()) return lockedNotice();
   if (!ready || paused) return;
   if (player.robbing) return toast('Keskeytä toiminto liikkumalla ensin');
@@ -414,6 +418,7 @@ $('route').onclick = guideNext;
 
 function cleanCarStyle(s){
   const out={};
+  if(validPrint(s.print))out.print=s.print;
   for(const key of ['rim','rubber','door','stripe','light'])if(validPaint(s[key]))out[key]=s[key];
   out.coats={};
   for(const key of ['rim','rubber','door','stripe','light']){
@@ -456,6 +461,10 @@ function applyCarStyle(c,s){
   }
   const scale=c.model?.scale||1;
   for(const side of [-1,1]){
+    if(validPrint(s.print)){
+      const logo=printMesh(c.body,s.print,.4*scale);
+      logo.position.set(side*.998,.603*scale,-.45);logo.rotation.y=side*PI/2;
+    }
     if(s.door!=null){
       for(const z of [-.47,.47]){
         part(c.body,box(.032,.5*scale,.918),'door',side*.949,.608*scale,z);

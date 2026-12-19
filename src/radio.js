@@ -153,7 +153,7 @@ let radioDB;
 function radioStorage() {
   if (!radioDB)
     radioDB = new Promise((resolve, reject) => {
-      const req = indexedDB.open('rosvokaupunki-radio', 1);
+      const req = indexedDB.open((window.NET_ACCOUNT?'net.'+window.NET_ACCOUNT.id+'.':'')+'rosvokaupunki-radio', 1);
       req.onupgradeneeded = () => req.result.createObjectStore('songs');
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);

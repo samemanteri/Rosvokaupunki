@@ -209,6 +209,7 @@ const capeRack=[
  ['gem','Timantti','♦',460,0x057074,0x80fff7,1.13],
  ['royal','Keisari','♛',1200,0x48216a,0xffc857,1.2]
 ].map(([key,title,mark,price,base,trim,length])=>({id:'cape-'+key,title,mark,price,base,trim,length,slot:'cape'}));
+for(const h of stormRules.heroes)stageLooks.push({...h,title:h.name+' · Supersankari',slot:'outfit',stage:true,price:6667});
 clothingRack.push(...stageLooks,...capeRack);
 function clothingShop(fields,draft,draw,faceBack){
   const title=ui(fields,'h2');
@@ -261,14 +262,14 @@ function clothingShop(fields,draft,draw,faceBack){
     search.hidden=slot!=='outfit';search.value='';
     list.replaceChildren();
     const items=clothingRack.filter(x=>x.slot===slot&&(!x.hall||book.clothes.includes(x.id)));
-    if(slot==='outfit')items.sort((a,b)=>Number(!!b.stage)-Number(!!a.stage));
-    items.unshift({id:'',title:slot==='cape'?(book.look.worn.outfit==='infinity'?'Infinity-puvun oma viitta':'Ei viittaa'):'Oma perusasu',price:0});
+    if(slot==='outfit')items.sort((a,b)=>Number(!!b.perk)-Number(!!a.perk)||Number(!!b.stage)-Number(!!a.stage));
+    items.unshift({id:'',title:slot==='cape'?(book.look.worn.outfit==='infinity'?'Infinity-puvun oma viitta':stormRules.hero(book.look.worn.outfit)?'Sankarin oma viitta':'Ei viittaa'):'Oma perusasu',price:0});
     const current=book.look.worn[slot]||'';
     for(const x of items){
       const owned=!x.id||book.clothes.includes(x.id);
       const b=btn(list,x.title+' · '+(current===x.id&&!underSuit()?'Päällä':owned?'Omistat':x.price+' €'),()=>preview(x));
       b.dataset.wear=x.id;
-      b.dataset.search=(x.title+' '+(x.id==='infinity'?'vip timantti kulta luksus':x.sea?'one piece onepiece merirosvo meri seikkailu':x.stage?'Michael Jackson Mikael Jacson lava':x.group||'Juhla')).toLowerCase();
+      b.dataset.search=(x.title+' '+(x.perk?'supersankariasu sankari '+x.perk:x.id==='infinity'?'vip timantti kulta luksus':x.sea?'one piece onepiece merirosvo meri seikkailu':x.stage?'Michael Jackson Mikael Jacson lava':x.group||'Juhla')).toLowerCase();
       b.style.cssText='width:100%;margin:5px 0;text-align:left';
       if(x.id==='infinity')b.style.cssText+=';background:linear-gradient(110deg,#301a50,#102946);border:1px solid #e8bb64;color:#ffe4a0';
       if(x.id){
@@ -305,6 +306,7 @@ function clothingShop(fields,draft,draw,faceBack){
     const wearing=on&&color===(book.look.dyes[x.id]??x.base);
     const cost=book.clothes.includes(x.id)?0:x.price;
     summary.textContent=wearing?'Valitse vaate sovitettavaksi.': 'Sovituksessa · '+x.title;
+    if(x.perk)summary.textContent=x.name+' · '+x.perk+' · Shift + Q';
     if(x.id==='infinity')summary.textContent='∞ Infinity · 99 999 € · Liikkuminen ja hyppykorkeus +50 % · Myös ajoneuvot';
     buy.disabled=wearing||cost>player.money;
     buy.textContent=wearing?'Päällä':on?'Tallenna väri maksutta':cost>player.money?'Puuttuu '+(cost-player.money)+' €':cost?'Osta ja pue · '+cost+' €':'Pue ilmaiseksi';
@@ -318,6 +320,11 @@ function clothingShop(fields,draft,draw,faceBack){
       player.money-=price;
       book.clothes.push(id);
     }
+    if(stormRules.hero(draft.worn.outfit)&&!stormRules.hero(book.look.worn.outfit)){
+      book.look.personal={...book.look.worn};
+      delete draft.worn.cape;
+    }
+    if(stormRules.hero(draft.worn.outfit))book.look.lastHero=draft.worn.outfit;
     book.look.worn={...draft.worn};
     book.look.dyes={...draft.dyes};
     applyJacket();
@@ -330,7 +337,10 @@ function cleanLook(src,owned=book?.clothes||[]) {
   const worn={};
   for(const x of clothingRack)if(owned.includes(x.id)&&src?.worn?.[x.slot]===x.id)worn[x.slot]=x.id;
   const out = {
-    worn,
+    suitPrints:Object.fromEntries(owned.filter(id=>validPrint(src?.suitPrints?.[id])).map(id=>[id,src.suitPrints[id]])),
+    personal:src?.personal?Object.fromEntries(clothingRack.filter(x=>owned.includes(x.id)&&!x.perk&&src.personal[x.slot]===x.id).map(x=>[x.slot,x.id])):undefined,
+    lastHero:owned.includes(src?.lastHero)&&stormRules.hero(src.lastHero)?src.lastHero:undefined,
+    worn,print:validPrint(src?.print)?src.print:null,
     dyes:Object.fromEntries(owned.filter(id=>validPaint(src?.dyes?.[id])).map(id=>[id,src.dyes[id]])),
     cut: Object.hasOwn(haircuts, src?.cut) ? src.cut : 'cap',
     pose: Number.isInteger(src?.pose) && src.pose >= 0 && src.pose < 5 ? src.pose : 0,
@@ -401,13 +411,43 @@ function makeStyle(rig) {
       }
       if (remove) hidden.add(i);
     }
-    const original = g.index.array.slice(),
-      clipped = [];
+    const source=g.index.array;
+    let original=source.slice();
+    if(rig===player&&name==='head'){
+      const retained=[];
+      for(let j=0;j<source.length;j+=3){
+        const i=source[j],tag=Math.round(c.getX(i)*1000);
+        const ear=tag===323||tag===515&&abs(pos.getX(i))>.086&&pos.getY(i)<.012&&pos.getY(i)>-.052&&abs(pos.getZ(i))<.029;
+        if(ear||hidden.has(i)||tag===61||tag===36&&pos.getZ(i)>-.08)
+          retained.push(source[j],source[j+1],source[j+2]);
+      }
+      original=new source.constructor(retained);
+    }
+    const clipped = [];
     if (hidden.size)
       for (let i = 0; i < original.length; i += 3) {
         if (!hidden.has(original[i]) && !hidden.has(original[i + 1]) && !hidden.has(original[i + 2]))
           clipped.push(original[i], original[i + 1], original[i + 2]);
       }
+    if(rig===player){
+      const cloth=new T.BufferAttribute(new Float32Array(pos.count),1);
+      for(const [i,part] of mask){
+        if(!['jacket','pants','hat','bag','shoes'].includes(part))continue;
+        cloth.setX(i,1);
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        if(part==='jacket'||part==='pants'){
+          const sleeve=name.endsWith('Elbow')||name.endsWith('Arm');
+          const folds=.024*sin(y*92+z*28+x*18)+.017*sin(y*147-x*47+z*33);
+          const amount=folds*(sleeve?.75:name==='chest'?.52:1);
+          const cuff=name.endsWith('Elbow')?clamp((y+.095)*10,0,1):0;
+          pos.setXYZ(i,x*(1+amount+.09*cuff),y+.009*cuff,z*(1+amount+.09*cuff));
+        }
+      }
+      g.setAttribute('weave',cloth);
+      o.material=playerTextile(o.material);
+      if(name==='head')o.scale.set(.91,.97,.96);
+      if(name==='chest')o.scale.set(1.025,1,1.025);
+    }
     groups.push({ g, c, mask, name, original, clipped });
   }
   const hair = new T.MeshLambertMaterial({ color: col(looks.hair[1]) }),
@@ -439,7 +479,9 @@ function makeStyle(rig) {
 }
 // Build each garment once per rig. Joint-local lengths are in metres.
 function equipCape(rig,style,look){
-  const item=capeRack.find(x=>x.id===look.worn?.cape);
+  const hero=stormRules.hero(look.worn?.outfit);
+  const item=capeRack.find(x=>x.id===look.worn?.cape)||
+    (hero?{id:hero.id+'-cape',mark:hero.mark,base:hero.cape,trim:hero.trim,length:1.13}:null);
   const infinity=look.worn?.outfit==='infinity';
   style.capeActive=!rig.seated&&!!(item||infinity);
   if(style.cape)style.cape.visible=style.capeActive;
@@ -495,17 +537,49 @@ function equipCape(rig,style,look){
   waveCape(style.cape,0,0,0);
   return true;
 }
-function waveCape(cape,time,speed,jump){
+// The cloth stays in shoulder space, so reversing a quick change never spawns a second cape.
+function castCape(rig,returning){
+  const style=rig.style,cape=style?.cape;
+  if(!cape)return;
+  const from=style.cast?.distance??(returning?1:0);
+  style.cast={distance:from,from,to:returning?0:1,start:clock};
+  updateCastCape(style);
+}
+function updateCastCape(style){
+  const cape=style.cape,a=style.cast;
+  const t=clamp((clock-a.start)/max(.18,1.34*abs(a.to-a.from)),0,1);
+  const u=a.distance=mix(a.from,a.to,t*t*(3-2*t));
+  const arc=sin(PI*u);
+  cape.visible=true;
+  cape.position.set(1.48*arc+.54*u,.42*arc+3.1*u*u,.88*arc-1.6*u*u);
+  cape.rotation.set(-.62*arc,.5*arc+u*PI,.8*arc-.47*u);
+  cape.scale.setScalar(1-.94*u**5);
+  cape.material.transparent=true;
+  cape.material.opacity=1-clamp((u-.71)/.29,0,1);
+  waveCape(cape,clock,5*arc,0);
+  if(t>=1){
+    style.cast=null;
+    cape.visible=style.capeActive;
+    cape.position.set(0,0,0);cape.rotation.set(0,0,0);cape.scale.setScalar(1);
+    cape.material.opacity=1;cape.material.transparent=false;
+  }
+}
+function waveCape(cape,time,speed,jump,flight){
   const geo=cape.geometry,pos=geo.attributes.position,uv=geo.attributes.uv;
-  const wind=clamp(speed/6+jump*.45,0,1);
+  const wind=flight?.tilt??clamp(speed/6+jump*.45,0,1);
+  const flow=flight?flight.phase*2.7:5*time;
   for(let i=0;i<pos.count;i++){
     const t=1-uv.getY(i),u=uv.getX(i)*2-1;
-    const ripple=sin(5*time-8*t+u*2);
+    const ripple=sin(flow-8*t+u*2);
     const x=u*(.176+.19*t)+t*t*(.022+.046*wind)*sin(time*3-t*4);
     const y=.43-t*(cape.userData.length-.23*wind)+t*t*(.054*abs(u)+.027*ripple);
     const z=.134-.054*u*u+.135*min(1,t*5)+t*(.09+.59*wind)
       +(.013+.025*t)*cos(10*u+t*2)+t*t*(.025+.055*wind)*ripple;
-    pos.setXYZ(i,x,y,z);
+    if(flight){
+      const tail=t*t;
+      pos.setXYZ(i,x+tail*.22*flight.bank,y-.21*t*wind,
+       z-.55*t*wind+tail*(.052*ripple+.07*u*flight.bank));
+    }else pos.setXYZ(i,x,y,z);
   }
   pos.needsUpdate=true;geo.computeVertexNormals();
 }
@@ -557,6 +631,52 @@ function fitGarments(rig,style,look){
       }
       if(item.hall===1||item.hall===3)box('head',0,.018,-.113,.202,.045,.045,neon);
       if(item.hall===2)band('head',0,.095,0,.13,.048,.14,edge);
+      continue;
+    }
+    if(item.perk){
+      const armor=new T.MeshPhongMaterial({color:0x111931,shininess:48});
+      const light=new T.MeshBasicMaterial({color:item.light});
+      torso(.227,.43);torso(.058,.055,edge);torso(.43,.029,edge);
+      box('chest',0,.058,-.166,.104,.067,.028,armor);
+      part('chest',new T.OctahedronGeometry(1),0,.058,-.189,.031,.029,.015,light);
+      const bolt=new T.Shape();
+      bolt.moveTo(.076,.124);bolt.lineTo(-.019,.124);bolt.lineTo(-.084,-.014);
+      bolt.lineTo(-.012,-.014);bolt.lineTo(-.054,-.136);bolt.lineTo(.089,.026);
+      bolt.lineTo(.015,.026);bolt.closePath();
+      puff('chest',0,.277,-.15,.135,.149,.046,armor);
+      if(id==='koko'){
+        box('chest',0,.277,-.204,.023,.174,.017,light);
+        for(const s of [-1,1])for(const d of [-1,1])
+          box('chest',d*.032,.277+s*.077,-.206,.023,.093,.017,edge).rotation.z=d*s*.78;
+      }else if(id==='kuura'){
+        for(let i=0;i<3;i++)box('chest',0,.277,-.205,.019,.221,.012,edge).rotation.z=i*PI/3;
+        part('chest',new T.OctahedronGeometry(1),0,.277,-.21,.049,.062,.032,light);
+      }else if(id==='loimu'){
+        puff('chest',0,.277,-.2,.063,.063,.02,light);
+        for(let i=0;i<10;i++)box('chest',.09*sin(i*TAU/10),.277+.09*cos(i*TAU/10),-.204,.014,.042,.014,edge).rotation.z=-i*TAU/10;
+      }else if(id==='haive'){
+        part('chest',new T.TorusGeometry(.081,.019,8,32,4.4),0,.277,-.205,1,1,1,edge).rotation.z=.94;
+        puff('head',0,.047,.045,.155,.16,.141,cloth);
+      }else part('chest',new T.ExtrudeGeometry(bolt,{depth:.012,bevelSize:.003,bevelThickness:.003,bevelSegments:1}),0,.277,-.205,1,1,1,edge);
+      band('head',0,.014,0,.127,.065,.143,armor);
+      for(const s of [-1,1]){
+        const side=s<0?'l':'r';
+        if(id==='koko'){
+          puff(side+'Arm',0,.023,0,.127,.097,.128,edge);
+          puff(side+'Knee',0,-.045,-.081,.068,.084,.032,edge);
+        }
+        if(id==='kuura')for(let i=0;i<3;i++)part(side+'Arm',new T.OctahedronGeometry(1),s*(.035+i*.025),.067,0,.033,.135-i*.022,.06,edge).rotation.z=-s*(.16+i*.3);
+        if(id==='loimu')for(let i=0;i<3;i++)band(side+'Elbow',0,-.17-i*.032,0,.072,.012,.082,light);
+        if(id==='haive')box('head',s*.092,.042,-.09,.125,.024,.036,edge).rotation.z=s*.52;
+        puff('head',s*.052,.014,-.132,.051,.019,.016,light).rotation.z=s*.18;
+        puff(side+'Arm',0,.008,0,.104,.09,.114,armor);
+        band(side+'Arm',0,-.045,0,.101,.023,.106,edge);
+        band(side+'Elbow',0,-.205,0,.07,.159,.079,armor);
+        for(const y of [-.137,-.268])band(side+'Elbow',0,y,0,.073,.021,.081,edge);
+        band(side+'Knee',0,-.24,0,.084,.28,.092,armor);
+        band(side+'Knee',0,-.117,0,.087,.032,.096,edge);
+        box(side+'Foot',0,-.036,-.07,.143,.019,.242,edge);
+      }
       continue;
     }
     if(id==='infinity'){
@@ -1044,6 +1164,7 @@ function fitGarments(rig,style,look){
 }
 function stylePerson(rig, look, jacket) {
   const style = (rig.style ??= makeStyle(rig));
+  shirtPrint(rig,look);
   const hasCape=equipCape(rig,style,look);
   if(hasCape)look={...look,pack:false};
   const set=outfits.get(look.worn?.outfit);
@@ -1066,7 +1187,7 @@ function stylePerson(rig, look, jacket) {
   }
   if(stage){
     palette.jacket=palette.outfit;
-    palette.pants=stage.id==='infinity'?palette.outfit:stage.sea?col(stage.id==='sea-wind'?0xc9a477:0x263344):['mj-red','mj-ivory'].includes(stage.id)?palette.outfit:col(0x151722);
+    palette.pants=(stage.id==='infinity'||stage.perk)?palette.outfit:stage.sea?col(stage.id==='sea-wind'?0xc9a477:0x263344):['mj-red','mj-ivory'].includes(stage.id)?palette.outfit:col(0x151722);
     palette.shoes=stage.id==='mj-ivory'?palette.outfit:col(0x10111a);
   }
   if(gala){
@@ -1102,12 +1223,18 @@ function stylePerson(rig, look, jacket) {
       g.setDrawRange(0, hide ? clipped.length : original.length);
     }
   }
+  if(rig===player){
+    const face=style.portrait??=portraitRig(rig);
+    face.skin.color.copy(palette.skin||col(looks.skin[1]));
+    face.hair.color.copy(palette.hair||col(looks.hair[1]));
+  }
   style.hair.color.copy(palette.hair || col(looks.hair[1]));
   for (const [tag, items] of Object.entries(style.extras))
     for (const o of items)
       o.visible = tag === 'glasses' ? look.glasses : !look.worn?.hat && (tag === 'base' ? look.cut !== 'cap' : tag === look.cut);
 }
 function applyJacket() {
+  if(book.look.worn.outfit!=='koko')player.sizeIndex=0;
   stylePerson(player, book.look, book.jacket);
   for (const car of cars) if (car.rider) stylePerson(car.rider, book.look, book.jacket);
 }

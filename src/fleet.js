@@ -262,7 +262,51 @@ function rockyBody(c,m,box){
   box(.857,1.476,-1.03,.095,1.02,.105,steel);
   box(.857,1.979,-1.081,.137,.101,.21,steel);
 }
-const allRides=[...vipModels,rocky4x4,...customCars,...trailRides,...northRides,...specials,...craftModels,...fleet];
+// Stable keys keep ownership and custom paint independent of showroom order.
+for(const [key,title,base,finish,trim,price,kmh,turning] of [
+ ['sisu','Sisu Polar 4×4',19,17,0x68edff,8400,268,1.08],
+ ['ruusu','Ruusu Cabrio',29,20,0xffdbac,9600,302,1.13],
+ ['sade','Säde Touring',14,12,0x70ffde,11200,324,1.06],
+ ['kipina','Kipinä Rally X',9,22,0xffb52a,14500,358,1.24],
+ ['varjo','Varjo GT Black',4,10,0xec214e,26000,412,1.07],
+ ['pulsari','Pulsari V12',3,14,0xc17aff,48000,465,1.03]
+]){
+ vipModels.push({...fleet[base],id:'vip-'+key,title,group:'VIP',vip:true,edition:key,
+  finish,trim,price,kmh,turning,power:kmh/155,brakes:1+kmh/400});
+}
+for(const [key,title,base,finish,trim,price,kmh,turning] of [
+ ['havu','Havu Enduro',45,12,0x68ffbe,3900,186,1.31],
+ ['kaiku','Kaiku Touring',38,9,0xffd989,5400,230,1.07],
+ ['halla','Halla Street',32,3,0x84ebff,7600,275,1.23],
+ ['roihu','Roihu R',31,22,0xff5824,11200,320,1.19],
+ ['kvasaari','Kvasaari RR',42,14,0xe087ff,19500,365,1.13],
+ ['salamoto','Salama V4',40,10,0x40ffed,32500,405,1.09]
+]){
+ vipModels.push({...fleet[base],id:'vip-moto-'+key,title,group:'VIP',vip:true,motoEdition:key,
+  finish,trim,price,kmh,turning,power:kmh/150,brakes:1+kmh/380});
+}
+const lightRides=[
+ ['skate','Skeittilauta',25,18,.042,0xf97442],
+ ['scoot','Sähköskuutti',65,25,.109,0x24d2bb],
+ ['cycle','Polkupyörä',55,32,.34,0x388cff]
+].map(([lightRide,title,price,kmh,radius,paint])=>({lightRide,title,price,kmh,radius,paint,
+ id:'light-'+lightRide,kind:'bike',group:'Kevyet kulkupelit',turning:1.28,brakes:.65,power:.34}));
+const urbanRides=[
+ ['bmx','BMX-temppupyörä','🚲',70,28,.26,0xff653b,.46,1.62,.76],
+ ['fat','Läskipyörä','🚵',115,29,.37,0x52863d,.41,1.11,.94],
+ ['cargo','Laatikkopyörä','📦',135,23,.31,0xdc9834,.32,.94,.87],
+ ['race','Maantiepyörä','🚴',145,48,.346,0xe02244,.58,1.04,.91],
+ ['trike','Tavarakolmipyörä','🧺',125,21,.29,0x25a792,.35,1.08,.88],
+ ['long','Longboard','🛹',45,27,.053,0x5ab6dc,.32,1.06,.54],
+ ['mountain','Maastolauta','🏔️',100,35,.106,0xc1934a,.49,1.17,.77],
+ ['kick','Potkulauta','🛴',30,17,.079,0xe782c7,.31,1.58,.59],
+ ['balance','Tasapainolauta','⚡',95,20,.13,0x8e51ed,.44,1.85,.85],
+ ['seg','Tasapainoskootteri','🛞',140,24,.21,0x1d8dce,.53,1.43,.88]
+].map(([lightRide,title,icon,price,kmh,radius,paint,power,turning,brakes],i)=>({
+ id:'light-'+lightRide,kind:'bike',group:'Kaupunki · 10 uutta',lightRide,title,icon,price,kmh,radius,paint,power,turning,brakes,
+ pedal:i<5,deck:i===5||i===6,sideways:i>=8,halfWidth:i===4?.53:.38,halfLength:i<5?1.06:.68
+}));
+const allRides=[...vipModels,...lightRides,...urbanRides,rocky4x4,...customCars,...trailRides,...northRides,...specials,...craftModels,...fleet];
 function applyFinish(c,index){
  if(!c.panels)return;
  c.finish=index;
@@ -325,6 +369,7 @@ function fitRide(c,m){
    if(color===c.paint)c.panels.push(o);
    return o;
  }
+ if(m.lightRide)return lightRideBody(c,m,box);
  if(m.offroad)return rockyBody(c,m,box);
  if(m.bodyNo!=null)return customBody(c,m,box);
  if(m.wheels)return trailBody(c,m,box);
@@ -519,6 +564,40 @@ function fitRide(c,m){
    if(f===7)box(0,1.227,.79,.37,.044,.27,ink);
    if(f===8)box(0,.965,.766,.52,.048,.17,ink);
    if(f===9)box(0,1.073,-.699,.28,.218,.048,ink,-.21);
+ }
+ if(m.edition){
+  const light=new T.MeshBasicMaterial({color:m.trim});
+  function strip(x,y,z,w,h,d){
+   const part=mesh(new T.BoxGeometry(w,h,d),light,c.body,false);
+   part.position.set(x,y,z);part.name='VIP light';
+  }
+  for(const s of [-1,1]){
+   strip(s*.962,.365,0,.026,.032,2.08);
+   if(m.family===0){
+    box(s*.62,1.08,1.89,.065,.66,.13,dark);
+    strip(s*.895,1.46,1.89,.065,.05,.52);
+   }
+   if(m.edition==='pulsari')for(let j=0;j<3;j++)
+    strip(s*(.29+j*.135),.53,2.162,.069,.17,.025);
+   if(m.edition==='sisu')for(let j=0;j<4;j++)
+    strip(s*(.09+j*.14),1.75,-.379,.092,.075,.045);
+  }
+  if(m.family===0){
+   box(0,1.41,1.89,1.82,.065,.29,dark);
+   strip(0,1.41,2.04,1.76,.033,.02);
+  }
+ }
+ if(m.motoEdition){
+   const led=new T.MeshBasicMaterial({color:m.trim});
+   for(const s of [-1,1]){
+    const lamp=mesh(new T.BoxGeometry(.035,.035,.43),led,c.body,false);
+    lamp.name='VIP Moto';lamp.position.set(s*.214,.615,.12);lamp.rotation.x=-.14;
+    if(f===7)box(s*.429,.66,.56,.018,.028,.53,m.trim);
+    if(f===8)for(let j=0;j<(t===2?2:3);j++)
+     box(s*.26,.57+.07*j,-.34,.026,.032,.26,m.trim,.32);
+    if(f===9)box(s*.102,.829,-.79,.018,.02,.47,m.trim,-.086);
+    if(f===6)box(s*.157,.997,.679,.035,.132,.29,m.trim,.19);
+   }
  }
  if(m.vip)vipTrim(c,m);
  if(m.infinityBike){
@@ -718,6 +797,7 @@ function fleetShop(myCars=false){
    title.textContent=m.title+' · '+m.group;
    paint.value='#'+(property.collection[m.id]??m.paint).toString(16).padStart(6,'0');
    info.textContent=m.craft?m.kmh+' km/h · '+(m.air?'WASD · Välilyönti nousee · Shift laskee':'WASD · Välilyönti jarruttaa · Lähtö lähimmältä vesialueelta'):(m.kind==='car'?'Vakiona '+carMaxKmh(m)+' km/h · ':'')+'Kiihtyvyys '+Math.round(m.power*100)+' % · Jarrut '+Math.round(m.brakes*100)+' % · Ohjaus '+Math.round(m.turning*100)+' %';
+   if(m.lightRide)info.textContent=m.kmh+' km/h · WASD · Välilyönti jarruttaa · E kyytiin ja pois';
    if(m.offroad)info.textContent+=' · Q vaihtaa hitaalle alle 15 km/h';
    if(m.bodyNo!=null)info.textContent=m.type+' · '+info.textContent;
    if(m.wheels)info.textContent=m.wheels+' pyörää · '+m.kmh+' km/h · '+info.textContent;
@@ -731,6 +811,8 @@ function fleetShop(myCars=false){
      info.textContent=where+' · '+info.textContent;
    }
    if(m.vip)info.textContent='◆ Kultasomisteet ja timantit · '+info.textContent;
+   if(m.motoEdition)info.textContent=m.kmh+' km/h · '+info.textContent;
+   if(m.edition)info.textContent=m.kmh+' km/h · '+info.textContent;
    if(m.infinity)info.textContent='500 km/h · Infinity-puvun pari · Kultaa, timantteja ja neonia';
    if(m.infinityBike)info.textContent=m.kmh+' km/h · Moottoripyörä · Neonvanteet, kultaa ja timantteja';
    if(m.hakker)info.textContent='390 km/h · Neon · Q automaattikuski · Kulta ja timantit';

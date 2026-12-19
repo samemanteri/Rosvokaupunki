@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?required}
+      POSTGRES_DB: rosvo
+      APP_PASSWORD: ${APP_PASSWORD:?required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./server/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "rosvo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  app:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      PUBLIC_ORIGIN: https://${DOMAIN:?required}
+      INVITE_CODE: ${INVITE_CODE:?required}
+      PGHOST: db
+      PGUSER: game
+      PGDATABASE: rosvo
+      PGPASSWORD: ${APP_PASSWORD:?required}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+  edge:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?required}
+    volumes:
+      - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    ports: ["80:80", "443:443"]
+    depends_on: [app]
+    restart: unless-stopped
+volumes:
+  pgdata:
+  certificates:

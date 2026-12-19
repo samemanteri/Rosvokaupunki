@@ -15,7 +15,7 @@ function npcRoom(key){
 }
 function forgetNPC(key){
   npcSessions.delete(key);
-  try{localStorage.removeItem(npcPrefix+key);}catch{}
+  try{localStorage.removeItem((window.NET_ACCOUNT?'net.'+window.NET_ACCOUNT.id+'.':'')+npcPrefix+key);}catch{}
 }
 function npcRecord(key,state,message,id,reply,done,street=null){
   const mem=npcRoom(key);

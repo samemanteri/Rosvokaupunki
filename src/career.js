@@ -73,6 +73,8 @@ function readBook(src = {}) {
     apps: readApps(src.apps),
     pocket: readPocket(src.pocket),
     market: readMarket(src.market),
+    daily:readDaily(src.daily),
+    tools:stormRules.toolPrices.map((_,i)=>i).filter(i=>Array.isArray(src.tools)&&src.tools.includes(i)),
     streams: floor(validStat(src.streams)),
     peakViewers: floor(validStat(src.peakViewers)),
     memo: typeof src.memo === 'string' ? src.memo.slice(0, 1200) : '',
@@ -445,6 +447,8 @@ function trackStep(dt, dx) {
       if(!c.craft&&weatherNow()==='rain')s.rain+=dx;
     }
   }
+  needsTick(book.market,dt,!player.inCar&&!player.flying&&dx>dt*3);
+  tickDaily(dt);
   tickTube(dt);
   for (const key in book.market.boost)
     if (book.market.boost[key] > 0) book.market.boost[key] = max(0, book.market.boost[key] - dt);

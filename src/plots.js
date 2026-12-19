@@ -150,6 +150,79 @@ function lotSign(p) {
   level.add(group);
   p.sign = group;
 }
+function frontWalk(p,plan){
+  const start=plan.d/2;
+  let end=start;
+  for(let v=start+.25;v<=start+14;v+=.25){
+    const q=lotPoint(p,0,v),road=roadAt(q.x,q.y);
+    if(v>start+1&&(blocked(q.x,q.y,.81)||lakeDepth(q.x,q.y)>.05||road.d<=road.r.w*.5+.08))break;
+    end=v;
+  }
+  const pos=[],colors=[],indices=[],random=prng(713);
+  function tile(l,r,a,b,color,h){
+    const i=pos.length/3,ink=col(color);
+    for(const [u,v] of [[l,a],[r,a],[r,b],[l,b]]){
+      const q=lotPoint(p,u,v);
+      pos.push(q.x,height(q.x,q.y)+h,-q.y);colors.push(ink.r,ink.g,ink.b);
+    }
+    indices.push(i,i+2,i+1,i,i+3,i+2);
+  }
+  const rows=Math.ceil((end-start)/.41),step=(end-start)/rows;
+  for(let i=0;i<rows;i++){
+    const a=start+i*step,b=a+step;
+    tile(-.9,.9,a,b,0x514f50,.026);
+    for(let j=0;j<4;j++){
+      const l=max(-.75,-.75+j*.5-(i%2)*.25),r=min(.75,-.25+j*.5-(i%2)*.25);
+      if(r>l)tile(l+.008,r-.008,a+.008,b-.008,[0xbdb7ac,0xccc6ba,0xb6b4ae,0xcac1b2][floor(random()*4)],.041);
+    }
+    for(const side of [-1,1]){
+      const x=side*.829;
+      tile(x-.067,x+.067,a+.007,b-.007,plan.villa?0x403948:0x716a62,.048);
+      if(i%5===2)tile(x-.034,x+.034,a+.095,b-.095,0xffdb8b,.056);
+    }
+  }
+  if(plan.villa){
+    const mid=plan.w*.305;
+    let last=start;
+    for(let i=0;i<56;i++){
+      const a=start+i*.25,b=a+.25,q=lotPoint(p,mid,b),road=roadAt(q.x,q.y);
+      if(lakeDepth(q.x,q.y)>.05||road.d<road.r.w*.5-.12||(b>start+1.6&&blocked(q.x,q.y,1.3)))break;
+      const half=min(mid-1.28,1.78+clamp(2-road.d+road.r.w*.5,0,2)*.14);
+      for(let j=0;j<10;j++){
+        const l=mid-half+j*half/5,r=l+half/5;
+        tile(l,r,a,b,j===0||j===9?0xa9a59e:[0x50545c,0x535760,0x555861][floor(random()*3)],.035);
+      }
+      last=b;
+    }
+    p.driveEnd=last;
+  }
+  const lampGroup=new T.Group();level.add(lampGroup);lampGroup.name='path-lamps-'+p.id;
+  const post=new T.MeshPhongMaterial({color:0x26303d}),bulb=new T.MeshBasicMaterial({color:0xffe6aa});
+  const light=canvas(128),halo=light.createRadialGradient(64,64,0,64,64,64);
+  halo.addColorStop(0,'#ffdea2');halo.addColorStop(.38,'#ffbb6366');halo.addColorStop(1,'#ff9b4200');
+  light.fillStyle=halo;light.fillRect(0,0,128,128);
+  const glow=new T.MeshBasicMaterial({map:texture(light),transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  (level.userData.pathGlows??=[]).push(glow);
+  const count=max(1,floor((end-start)/2.1));
+  for(let n=0;n<count;n++)for(const side of [-1,1]){
+    const v=start+.84+n*max(0,end-start-2.85)/max(1,count-1);
+    const q=lotPoint(p,side*1.04,v),h=height(q.x,q.y);
+    const lamp=new T.Group();lampGroup.add(lamp);lamp.position.set(q.x,h,-q.y);
+    for(const [r,y,len,mat] of [[.126,.04,.12,post],[.077,.29,.45,post],[.091,.582,.15,bulb],[.108,.684,.058,post]]){
+      mesh(new T.CylinderGeometry(r,r,len,12),mat,lamp,false).position.y=y;
+    }
+    const pool=mesh(new T.PlaneGeometry(3.1,3.1),glow,lamp,false);
+    pool.rotation.x=-PI/2;pool.position.y=.069;
+    const aura=mesh(new T.PlaneGeometry(.88,.88),glow,lamp,false);
+    aura.position.y=.58;aura.rotation.y=PI-p.angle;
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const path=mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),level,false);
+  path.name='front-walk-'+p.id;path.receiveShadow=true;path.userData.end=end;
+}
 function erectHouse(p, plan) {
   const A = plan.w / 2 + 0.18,
     B = plan.d / 2 + 0.18;
@@ -198,6 +271,7 @@ function erectHouse(p, plan) {
   const door = { b, plan, ...lotPoint(p, 0, B + 1.6), name: plan.name, nx: p.nx, ny: p.ny, angle: p.angle };
   door.shell=building;
   p.door = door;
+  frontWalk(p,plan);
   doors.push(door);
   lastMap = -1;
 }
@@ -384,6 +458,12 @@ function planPreview(canvas,rides=false) {
     },
     show(plan) {
       if (sample) disposeGroup(sample);
+      if(plan.garment){
+        const dummy=person(0,true);
+        stylePerson(dummy,plan.garment,plan.garment.dyes[plan.garment.worn.jacket]);
+        sample=dummy.g;sample.userData.center=.95;
+        eye.zoom=7;eye.updateProjectionMatrix();scene2.add(sample);draw();return;
+      }
       if(plan.yard!=null){
         sample=yardModel(plan.yard);
         sample.rotation.y=1.61+plan.turns*PI/2;
@@ -723,6 +803,10 @@ function digBase(){
   interior(room,pos);
   toast(['','Lattia avattu · B kaiva syvemmälle','Kallio louhittu · B viimeistele','Tukikohta valmis · B alas'][deed.dig]);
 }
+// Two facing rows along the west wall. Preserve A01–D05 save indices.
+const hallBays=Array.from({length:20},(_,i)=>({
+  x:i<10?-26:-13,y:16.65-3.7*(i%10),dir:i<10?-1:1,w:7.6,d:3.6
+}));
 function hallName(i){
   return 'ABCD'[floor(i/5)]+String(i%5+1).padStart(2,'0');
 }
@@ -779,9 +863,9 @@ function hallParking(){
     'Tallissa '+parkedTitle(deed)+' · Valitse vapaa paikka tai vaihda ajoneuvot keskenään.':
     'Valitse auto tai moottoripyörä siirrettäväksi ylätalliin.');
   const grid=ui(root,'div');
-  grid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px';
-  for(let row=0;row<5;row++)for(let col=0;col<4;col++){
-    const index=col*5+row,id=slots[index];
+  grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px';
+  for(let row=0;row<10;row++)for(let col=0;col<2;col++){
+    const index=col*10+row,id=slots[index];
     const b=btn(grid,'',()=>{
       if(!room?.bunker||room.bay.deed!==deed)return;
       slots[index]=deed.parkedId||null;
@@ -843,16 +927,64 @@ function hallStyleMenu(){
   }
   render();
 }
+const baseLift={x:19,y:14,w:5,d:7};
+function nearBaseLift(){
+  return room?.bunker&&!room.rampRide&&abs(player.x-19)<1.55&&player.y>10.25&&player.y<15.2;
+}
+function liftCab(box,sign,lower){
+  const gold=0xf6c572,steel=0x17253b,light=lower?0x75fff1:0xffe6ad;
+  box(19,4,15.9,4.6,8,.2,steel,true);
+  box(19,1.6,15.77,3.8,.08,.05,gold,false,true);
+  box(19,3.6,14,4.6,.18,4,steel);
+  box(19,3.47,14,3.7,.05,3,light,false,true);
+  box(19,.012,14,4,.024,4,0x44495c);
+  const leaves=[];
+  for(const s of [-1,1]){
+    box(19+s*2.15,4,14,.32,8,4,steel,true);
+    box(19+s*2,1.8,11.94,.09,3.6,.08,gold,false,true);
+    const leaf=box(19+s*.96,1.7,12,1.91,3.4,.09,0x867355);
+    leaves.push(leaf);
+    box(19+s*1.93,1.1,14,.08,.09,3.4,gold);
+    box(19+s*1.8,.02,11,.05,.04,2,light,false,true);
+  }
+  box(19,5.75,14,4.5,4.5,3.9,steel);
+  sign(multiplayer?'HISSI   /   B':'HISSI   /   L','#ffe6ad',4.2,1,19,4.18,11.93);
+  sign(room.deck?'−0'+room.deck:lower?'−02':'−01','#ffffff',2,.65,19,2.4,15.73);
+  roomScene.userData.lift={leaves,open:0};
+}
+function tickBaseLift(dt){
+  const water=roomScene.userData.waves;
+  if(water)water.offset.set(clock*.033,sin(clock*.5)*.045);
+  const lift=roomScene.userData.lift;
+  lift.open=clamp(lift.open+(abs(player.x-19)<3.5&&abs(player.y-12)<4?1:-1)*dt*2,0,1);
+  lift.leaves.forEach((o,i)=>{
+    o.scale.x=max(.001,1-lift.open);
+    o.position.x=19+(i?1:-1)*(.96+.96*lift.open);
+  });
+}
+function rideBaseLift(floorNo=room.lower?1:2){
+  if(!nearBaseLift()||player.jumpY)return;
+  const lower=floorNo>1;
+  const dest={...room,lower,deck:floorNo>2?floorNo:0,name:deckNames[floorNo]};
+  roomScene.remove(player.group);disposeGroup(roomScene);
+  interior(dest,{x:19,y:10.7,heading:PI*.72});
+  lastMap=-1;
+  const curtain=document.createElement('div');
+  curtain.style.cssText='position:fixed;inset:0;display:grid;place-items:center;background:#101522;color:#ffdf98;font:bold 32px system-ui;z-index:200;pointer-events:none';
+  curtain.textContent='−0'+floorNo+'   '+dest.name;
+  document.body.append(curtain);
+  curtain.animate([{opacity:1},{opacity:1,offset:.55},{opacity:0}],850).finished.then(()=>curtain.remove());
+}
 function bunkerInterior(box){
   const deed=room.bay.deed,bits=deed.decorBits??15;
   const luxury=deed.luxury!==false,gold=0xe7b455;
   const dark=luxury?0x10111b:0x101626,[,cyan,pink,metal]=hallThemes[deed.theme??1];
-  if(luxury)royalHall(box,cyan);
+  if(luxury&&!room.lower)royalHall(box,cyan);
   box(0,8,0,64,.18,48,dark);
-  box(0,-.1,0,64,.2,48,metal);
+  if(!room.lower)box(0,-.1,0,64,.2,48,metal);
   for(const s of [-1,1]){
     box(s*32,4,0,.15,8,48,dark);
-    if(s>0)box(0,4,24,64,8,.15,metal);
+    if(s>0||room.lower)box(0,4,s*24,64,8,.15,metal);
     else{
       for(const k of [-1,1])box(k*16.9,4,-24,30.2,8,.15,metal);
       box(0,6,-24,3.6,4,.15,metal);
@@ -868,6 +1000,7 @@ function bunkerInterior(box){
       box(x,7.31,0,.18,.06,47,luxury?0xffdda0:0xeaffff,false,true);
       for(const t of [-1,1])box(x,4,t*23.7,.45,8,.46,metal);
     }
+    if(room.lower)continue;
     for(let i=0;i<5;i++){
       const x=s*(1.55+i*1.14),ink=s>0?pink:cyan;
       box(x,1.14,21,1.09,2.28,1.1,0x101626,true);
@@ -888,6 +1021,12 @@ function bunkerInterior(box){
     const o=mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}),roomScene,false);
     o.position.set(x,y,-z);return o;
   }
+  liftCab(box,sign,room.lower);
+  if(room.lower){
+    roomScene.userData.displays=[];
+    if(room.deck)buildDeck(box,sign);else spaInterior(box,sign);
+    return;
+  }
   mountWallArt(hallWalls(deed.walls));
   const layout=roomScene.userData.displays=hallItems(deed);
   function placeItem(i,build){
@@ -895,6 +1034,8 @@ function bunkerInterior(box){
   }
   function renderPiece(item,build){
     if(item.hidden)return;
+    const r=hallRect(item);
+    if(abs(r.x-19)<(5+r.w)/2&&abs(r.y-14)<(7+r.d)/2)return;
     const first=roomScene.children.length,solid=furniture.length;
     build(item);
     const group=new T.Group();
@@ -956,8 +1097,8 @@ function bunkerInterior(box){
   sign(luxury?'INFINITY ROYAL':'NEON ARCADE',hue(luxury?gold:cyan),14,3,0,5,23.36);
   sign('O · 15 PELIÄ',hue(pink),6,1,0,2.8,23.35);
   for(let i=0;i<20;i++){
-    const col=floor(i/5),x=[-25,-12,12,25][col],y=16-8*(i%5);
-    const ink=(luxury?[cyan,0xffe2b6,pink,0xf2bc73]:[cyan,0x91a2ff,pink,0xffbc41])[col],dir=Math.sign(x);
+    const col=floor(i/5),{x,y,dir}=hallBays[i];
+    const ink=(luxury?[cyan,0xffe2b6,pink,0xf2bc73]:[cyan,0x91a2ff,pink,0xffbc41])[col];
     box(x,.012,y,6,.024,3.4,dark);
     if(luxury){
       box(x,.032,y+1.68,6,.036,.055,gold);
@@ -967,7 +1108,7 @@ function bunkerInterior(box){
     box(x-dir*3,.032,y,.06,.036,3.36,ink,false,true);
     const label=sign(hallName(i),'#ffffff',1.9,.65,x-dir*3.55,.05,y);
     label.rotation.x=-PI/2;
-    if(i%5===0)sign('ABCD'[col],'#'+ink.toString(16).padStart(6,'0'),6,2.6,x,4.7,23.33);
+    if(i%10===0)sign(i?'C  ·  D':'A  ·  B','#'+ink.toString(16).padStart(6,'0'),6,2.6,x,4.7,23.33);
     const id=room.bay.deed.hangar?.[i];
     if(!id||room.rampRide?.slot===i)continue;
     const car=(garageKind(id)==='bike'?motorcycle:vehicle)(0,0,0,'parked',property.collection[id],true);
@@ -992,7 +1133,7 @@ function displayAccessories(look){
   return a;
 }
 function nearDummy(){
-  if(!room?.bunker)return null;
+  if(!room?.bunker||room.lower)return null;
   let best=null,range=1.85;
   for(const o of roomScene.userData.displays){
     if(o.kind!==4||o.hidden)continue;
@@ -1086,7 +1227,7 @@ function editHall(root,items,back){
   btn(actions,'Valmis',back,false,'buy').id='decor-done';
   ui(root,'small','Valitse esine ja napauta karttaa. Paina lopuksi Valmis ja Tallenna. Koristeryhmän pitää olla käytössä.');
   const reserved=[{x:0,y:21,w:13,d:3},{x:0,y:-22,w:5,d:4},{x:0,y:-15,w:2,d:2}];
-  for(const x of [-25,-12,12,25])for(let i=0;i<5;i++)reserved.push({x,y:16-8*i,w:7.6,d:3.8});
+  reserved.push(...hallBays,baseLift);
   const overlap=(a,b)=>abs(a.x-b.x)<(a.w+b.w)/2+.12&&abs(a.y-b.y)<(a.d+b.d)/2+.12;
   function move(change,duplicate=false){
     const o={...items[index],...change},r=hallRect(o);
@@ -1391,8 +1532,8 @@ function royalHall(box,accent){
     const mount=new T.Object3D();mount.rotation.x=PI/2;
     mount.scale.set(rim?2.77:2.55,rim?1.54:1.35,1);
     let i=0;
-    for(const x of [-25,-12,12,25])for(let z=-16;z<=16;z+=8){
-      mount.position.set(x,7.23,z);mount.updateMatrix();rings.setMatrixAt(i++,mount.matrix);
+    for(const {x,y} of hallBays){
+      mount.position.set(x,7.23,-y);mount.updateMatrix();rings.setMatrixAt(i++,mount.matrix);
     }
     roomScene.add(rings);
   }

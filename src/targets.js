@@ -291,9 +291,13 @@ function getActions() {
   const c = player.inCar,
     a = player.robbing;
   if(atJumpRail())return '<kbd>Välilyönti</kbd> Hyppää pihalle';
+  if(nearBaseLift())return '<kbd>L</kbd> Kerrokset · <kbd>E</kbd> ' +(room.lower?'↑ Jättihalli −01':'↓ Alahalli −02');
+  if(room?.deck)return deckHint();
+  if(atTable())return '<kbd>K</kbd> Autot ja vaatteet · <kbd>T</kbd> Suunnittelumuistio · <kbd>O</kbd> Tietokone';
+  if(room?.lower)return 'Alahalli −02 · Hissi on merkitty karttaan kullalla';
   if(room?.bunker&&player.y< -22&&abs(player.x)<2.6)return '↑ Jättihalli · Liukuovi avautuu automaattisesti · Autotalli ylämäessä';
   if(room?.bunker&&nearDummy())return '<kbd>E</kbd> Vaihda asu mallinuken kanssa · <kbd>T</kbd> Sisusta';
-  if(room?.bunker)return '<kbd>T</kbd> Koristeet ja asut · <kbd>B</kbd> Autopaikat · <kbd>O</kbd> Pelit · <kbd>F</kbd> Talliin';
+  if(room?.bunker)return '<kbd>T</kbd> Koristeet ja asut · <kbd>B</kbd> Autopaikat · <kbd>O</kbd> Pelit · <kbd>F</kbd> Talliin · Hissi kartalla kullalla';
   if(passageNear())return '<kbd>F</kbd> '+(room.garage?'Taloon':'Autotalliin');
   if(room?.garage)return '<kbd>B</kbd> '+(room.bay.deed.dig===3?'Tukikohtaan':room.bay.deed.dig?'Kaiva '+room.bay.deed.dig+'/3':'Tukikohta 1 000 000 €')+' · '+(room.bay.deed.parked==='car'?'<kbd>T</kbd> Koristele auto · ':'')+'<kbd>F</kbd> Ulos · '+(room.bay.deed.parked?'<kbd>E</kbd> Aja ulos · '+parkedTitle(room.bay.deed):'Vapaa paikka');
   if(c?.policeCar)return '<kbd>1</kbd> Vilkut '+(c.beacons?'päällä':'pois')+' · <kbd>2</kbd> Sireeni '+(c.siren?'päällä':'pois')+(abs(c.speed)<2.6?' · E poistu':'');

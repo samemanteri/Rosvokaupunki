@@ -1,0 +1,17 @@
+**
+!index.html
+!server/simulation.js
+!server/map.js
+!src/
+!src/spa.js
+!src/sight.js
+!src/storm-rules.js
+!src/maps/
+!src/maps/*.json
+!music/
+!music/*.mp3
+!server/
+!server/package*.json
+!server/app.js
+!server/schema.sql
+!server/login.html

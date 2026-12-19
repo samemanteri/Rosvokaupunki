@@ -18,7 +18,7 @@ function tickMovies(dt) {
 }
 function movieStore(op='getAll', value) {
   return new Promise((resolve,reject) => {
-    const req = indexedDB.open('rosvokaupunki.movies',1);
+    const req = indexedDB.open((window.NET_ACCOUNT?'net.'+window.NET_ACCOUNT.id+'.':'')+'rosvokaupunki.movies',1);
     req.onupgradeneeded = () => req.result.createObjectStore('clips',{keyPath:'id'});
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {

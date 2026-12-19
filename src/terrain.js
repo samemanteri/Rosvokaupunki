@@ -263,6 +263,59 @@ function lakeDepth(x,y){
  const cells=mix(mix(d[i],d[i+1],t),mix(d[i+2400],d[i+2401],t),v-floor(v));
  return min(1.19,cells*.19);
 }
+// Reuse a moving grid of grass patches. Sample the painted terrain so pavement stays clear.
+function meadowTiles(ctx,center){
+  const tiles=new Map(),material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const breeze={value:0},viewer={value:new T.Vector2()};
+  material.onBeforeCompile=s=>{
+    s.uniforms.breeze=breeze;s.uniforms.viewer=viewer;
+    s.vertexShader='uniform float breeze;uniform vec2 viewer;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float tip=uv.y;
+      float fade=1.-smoothstep(10.,17.,distance(position.xz,viewer));
+      transformed.y-=tip*(1.-fade);
+      transformed.x+=tip*.27*sin(position.x*.83+position.z*.48+breeze*1.7);
+    `);
+  };
+  let last='';
+  return (x,y)=>{
+    breeze.value=clock;viewer.value.set(x,-y);
+    const a=floor(x/8),b=floor(y/8),key=a+','+b;
+    if(last===key)return;
+    last=key;
+    for(const [id,t] of tiles)if(abs(t.i-a)>2||abs(t.j-b)>2){
+      if(t.o){level.remove(t.o);t.o.geometry.dispose()}
+      tiles.delete(id);
+    }
+    for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++){
+      const id=i+','+j;
+      if(tiles.has(id))continue;
+      const tile={i,j};tiles.set(id,tile);
+      const rng=prng(4747+i*73856093+j*19349663),scale=2048/168;
+      const l=floor(1024+(8*i-center.x)*scale),top=floor(1024-(8*j+8-center.y)*scale);
+      const pixels=ctx.getImageData(l,top,100,100).data;
+      const pos=[],colors=[],uv=[];
+      for(let n=0;n<850;n++){
+        const u=rng()*8,v=rng()*8,idx=4*(floor(u*scale)+100*floor((8-v)*scale));
+        if(pixels[idx+1]<pixels[idx]+7||pixels[idx+1]<pixels[idx+2]+24)continue;
+        const X=i*8+u,Y=j*8+v,H=height(X,Y)-.012;
+        const size=.065+rng()*.13+.034*sin(X*2+sin(Y)),tone=.72+rng()*.52;
+        for(let k=0;k<4;k++){
+          const angle=rng()*TAU,dx=cos(angle),dy=sin(angle),h=size*(.55+rng()*.65);
+          pos.push(X-.015*dy,H,-Y-.015*dx,X+.015*dy,H,-Y+.015*dx,X+dx*h*.55,H+h,-Y-dy*h*.55);
+          colors.push(.052,.093,.019,.066,.115,.025,.32*tone,.46*tone,.105*tone);
+          uv.push(0,0,1,0,.5,h);
+        }
+      }
+      if(!pos.length)continue;
+      const geo=new T.BufferGeometry();
+      for(const [name,data,size] of [['position',pos,3],['color',colors,3],['uv',uv,2]])
+        geo.setAttribute(name,new T.Float32BufferAttribute(data,size));
+      geo.computeVertexNormals();
+      tile.o=new T.Mesh(geo,material);tile.o.name='meadow';tile.o.receiveShadow=true;level.add(tile.o);
+    }
+  };
+}
 function surface() {
   const shore=shoreMask(),wave=level.userData.wave=new T.Vector4();
   const ctx = canvas(2048);
@@ -323,16 +376,21 @@ function surface() {
     center = new T.Vector2(10000, 10000),
     near = texture(hi);
   m.userData.near = near;
+  const grass=meadowTiles(hi,center);
   paintNear = (x, y) => {
-    if (max(abs(x - center.x), abs(y - center.y)) < 43) return;
+    if (max(abs(x - center.x), abs(y - center.y)) < 43) return grass(x,y);
     center.set(Math.round(x / 40) * 40, Math.round(y / 40) * 40);
     const rng = rand;
     rand = prng(351);
     mapPaint(hi, 2048, false, center.x, center.y, 168);
     rand = rng;
     near.needsUpdate = true;
+    grass(x,y);
   };
   m.onBeforeCompile = (s) => {
+    s.uniforms.lampSpots=lampSpots;
+    s.uniforms.climate=streetLight;
+    s.uniforms.sunVector=sky.material.uniforms.sunDir;
     s.uniforms.shore={value:shore};
     s.uniforms.wave={value:wave};
     s.uniforms.scans={value:scannedGround.slice(0,4)};
@@ -340,7 +398,7 @@ function surface() {
     s.uniforms.sharp = { value: near };
     s.uniforms.origin = { value: center };
     s.fragmentShader =
-      'uniform sampler2D shore;uniform vec4 wave;uniform sampler2D scans[4];uniform sampler2D grit;uniform sampler2D sharp;uniform vec2 origin;\n' +
+      'uniform vec3 lampSpots[8];uniform vec3 climate;uniform vec3 sunVector;uniform sampler2D shore;uniform vec4 wave;uniform sampler2D scans[4];uniform sampler2D grit;uniform sampler2D sharp;uniform vec2 origin;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -362,12 +420,39 @@ function surface() {
  vec3 turf=texture2D(scans[0],groundUV/6.4).rgb;
  vec3 leaves=texture2D(scans[1],groundUV/4.5).rgb;
  vec3 asphalt=texture2D(scans[2],groundUV/5.).rgb;
+ vec2 rotated=mat2(.8,.6,-.6,.8)*groundUV;
+ vec3 repairs=texture2D(scans[2],rotated/7.9+wear.rg*.021).rgb;
+ asphalt=mix(asphalt,repairs,.76*smoothstep(-.19,.16,patches+.43*wear.r));
+ float aggregate=texture2D(grit,groundUV*1.6).r-.5;
+ asphalt*=1.+aggregate*.58;
+ float sidewalk=(1.-tar)*(1.-lawn)*smoothstep(.15,.38,base.r);
+ paving*=1.+sidewalk*(wear.g*.53+grain.b*.6-.13);
  vec3 gravel=texture2D(scans[3],groundUV/3.8).rgb;
+ turf=mix(turf,texture2D(scans[0],mat2(.8,.6,-.6,.8)*groundUV/3.27).rgb,.32);
  vec3 greens=mix(turf*vec3(1.02,1.22,.96),leaves*vec3(.69,.86,.61),.38+.28*patches);
  vec3 road=mix(base*paving,asphalt*asphalt*.53*(1.+variation*.16),tar*.81);
  float dirt=smoothstep(.055,.19,base.r-base.b)*smoothstep(.085,.18,base.r)*(1.-lawn);
  road=mix(road,base*gravel*vec3(1.97,2.52,3.2),dirt*.92);
  diffuseColor.rgb=mix(road,greens*greens*meadow*.94,lawn);
+ float waterFilm=climate.y*tar*(1.-lawn);
+ float puddle=smoothstep(.018,.19,patches*.73+wear.r*.39+grain.b*.19);
+ vec3 toEye=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+ vec3 roadNormal=normalize(vec3(grain.r*.09,1.,wear.b*.08));
+ float grazing=pow(1.-clamp(dot(toEye,roadNormal),0.,1.),3.);
+ float sunGlint=pow(max(0.,dot(reflect(-toEye,roadNormal),sunVector)),36.);
+ diffuseColor.rgb*=1.-waterFilm*(.33+.21*puddle);
+ totalEmissiveRadiance+=vec3(.39,.55,.72)*waterFilm*(.13+.87*puddle)*(.014+.35*grazing)*(.12+.88*climate.x);
+ totalEmissiveRadiance+=vec3(1.,.79,.51)*sunGlint*tar*(.024+.12*waterFilm)*climate.x;
+ if(climate.x<.85||climate.y>.5){
+   vec2 streetPos=groundUV-600.;
+   float lightPool=0.;
+   for(int i=0;i<8;i++){
+     vec2 offset=streetPos-lampSpots[i].xy;
+     float fall=max(0.,1.-dot(offset,offset)/92.);
+     lightPool+=lampSpots[i].z*fall*fall;
+   }
+   totalEmissiveRadiance+=vec3(1.,.63,.285)*lightPool*(.022+diffuseColor.rgb*.61+waterFilm*puddle*.11);
+ }
  float depth=texture2D(shore,vUv).r;
  if(depth>0.){
    vec2 pos=groundUV-600.;

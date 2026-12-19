@@ -9,7 +9,7 @@ const photoAlbum = {
 function photoDatabase() {
   if (!photoAlbum.db)
     photoAlbum.db = new Promise((resolve, reject) => {
-      const req = indexedDB.open('rosvokaupunki.gallery', 1);
+      const req = indexedDB.open((window.NET_ACCOUNT?'net.'+window.NET_ACCOUNT.id+'.':'')+'rosvokaupunki.gallery', 1);
       req.onupgradeneeded = () => {
         req.result.createObjectStore('pictures');
         req.result.createObjectStore('thumbnails');

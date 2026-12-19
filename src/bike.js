@@ -216,3 +216,165 @@ function motorcycle(x, y, heading, ctrl, paint,preview=false) {
   if(!preview)cars.push(c);
   return c;
 }
+function lightRideBody(c,m,box){
+ const key=m.lightRide,board=m.deck||key==='skate',cycle=m.pedal||key==='cycle',r=m.radius;
+ const long=key==='long',fat=key==='fat',mountain=key==='mountain',trike=key==='trike',balance=key==='balance';
+ const width=fat?.068:mountain?.039:key==='race'?.015:board?.016:.026;
+ for(const part of c.body.children)if(part!==c.rider.g)part.visible=false;
+ c.tires=[];c.panels=[];
+ const ink=0x202534,steel=0xc4d5da;
+ function bar(a,b,width=.023,color=c.paint){
+  const start=V(...a),d=V(...b).sub(start);
+  const o=box(0,0,0,width,width,d.length(),color);
+  o.position.copy(start).addScaledVector(d,.5);
+  o.quaternion.setFromUnitVectors(V(0,0,1),d.normalize());
+ }
+ const span=long?.45:mountain?.42:board?.3:key==='bmx'?.48:key==='cargo'?.7:cycle?.57:.48;
+ for(const z of m.sideways?[0]:[-span,span]){
+  const track=m.sideways?.29:trike&&z>0?.4:mountain?.21:board?.114:0;
+  if(track)box(0,r,z,2*track,.034,.034,steel);
+  for(const x of track?[-track,track]:[0]){
+   const hub=new T.Group();hub.position.set(x,r,z);c.tires.push(hub);c.body.add(hub);
+   const tire=mesh(new T.TorusGeometry(r-width,width,8,36),new T.MeshStandardMaterial({color:board?0xffbe43:ink}),hub);
+   tire.rotation.y=PI/2;
+   const rim=mesh(new T.CylinderGeometry(cycle?.034:r*.77,cycle?.034:r*.77,board?.045:.06,20),new T.MeshStandardMaterial({color:steel}),hub);
+   rim.rotation.z=PI/2;
+   if(cycle)for(let i=0;i<10;i++){
+    const spoke=mesh(new T.BoxGeometry(.007,.007,2*(r-width)),rim.material,hub);spoke.rotation.x=i*PI/10;
+   }
+  }
+  if(board)box(0,r+.02,z,.24,.054,.048,steel);
+ }
+ if(m.sideways){
+  box(0,.125,0,.54,.07,.29);
+  for(const s of [-1,1]){
+   box(s*.138,.167,0,.19,.018,.25,ink);
+   box(s*.138,.129,-.15,.135,.022,.018,0xa5ffff);
+  }
+  if(!balance)bar([0,.12,0],[0,.24,-.38],.068);
+ }else if(cycle){
+  const rear=[0,r,span],front=[0,r,-span],seat=[0,.92,.19],neck=[0,.89,-.42],crank=[0,.355,0];
+  for(const [a,b] of [[rear,seat],[rear,crank],[seat,crank],[seat,neck],[neck,crank],[neck,front]])bar(a,b,.042);
+  box(0,.948,.19,.175,.057,.25,ink);
+  for(const s of [-1,1])bar([s*.04,r,span],[s*.04,.35,0],.014,steel);
+  if(key==='cargo'||trike){
+   const z=trike?.67:-.73,w=trike?.64:.52,h=trike?.66:.69;
+   box(0,h,z,w,.06,.47);
+   for(const s of [-1,1]){
+    box(s*w/2,h+.115,z,.035,.25,.49,0xa46334);
+    box(0,h+.115,z+s*.224,w,.25,.035,0xe5ac65);
+    bar([s*.09,r,trike?span:-span],[s*.18,h,z],.028,steel);
+   }
+   if(trike)box(0,h+.1,z,.41,.19,.33,0x316273);
+  }
+  for(const s of [-1,1]){
+   if(key==='bmx')box(s*.118,r,-span,.21,.046,.046,steel);
+   if(key==='race')bar([s*.25,1.14,-.38],[s*.25,.982,-.47],.035,ink);
+   if(fat)bar([s*.07,r,-span],[s*.07,.76,-.458],.047,0xeaa236);
+  }
+  c.pedals=[-1,1].map(s=>box(s*.135,.36,0,.115,.028,.083,ink));
+ }else{
+  const length=m.deck?1.07:.85;
+  box(0,.113,0,board?.26:.18,.053,length);
+  box(0,.144,0,board?.248:.166,.012,length-.01,ink);
+  for(const s of [-1,1])if(board)box(0,.16,s*(length/2+.026),.253,.042,.105,c.paint,-s*.34);
+  else bar([0,.12,s*.34],[0,r,s*span],.055,steel);
+ }
+ if(rideSpecial(key)){
+  c.stuntRig=new T.Group();
+  c.g.add(c.stuntRig);c.stuntRig.add(c.body);
+  if(!cycle){
+   c.deckPivot=new T.Group();
+   for(const part of [...c.body.children]){
+    if(part.visible&&part!==c.rider.g&&(board||part!==c.tires[0]))c.deckPivot.add(part);
+   }
+   c.body.add(c.deckPivot);
+  }
+ }
+ if(!board&&!balance){
+  bar([0,m.sideways?.24:cycle?.89:r,m.sideways?-.38:cycle?-.42:-span],[0,1.14,-.38],.047,ink);
+  box(0,1.14,-.38,.64,.04,.04,steel);
+  for(const s of [-1,1])box(s*.25,1.14,-.38,.15,.053,.055,ink);
+  box(0,1.1,-.413,.094,.057,.042,0xffefb5);
+ }
+ const b=c.rider.parts;c.helmet.rotation.x=cycle?.24:0;
+ b.chest.rotation.x=key==='race'?-.4:cycle?-.24:-.075;b.head.rotation.x=-b.chest.rotation.x;
+ b.hips.position.set(0,cycle?1.046:1.04,cycle?.16:.015);
+ if(board){b.hips.rotation.y=.85;b.chest.rotation.y=-.46}
+ for(const side of ['l','r']){
+  const s=side==='l'?-1:1;
+  b[side+'Arm'].rotation.set(board||balance?.14:cycle?.72:.67,0,s*(board||balance?.72:.1));
+  b[side+'Elbow'].rotation.x=board?.31:cycle?.92:.57;
+ }
+ lightRidePose(c);
+}
+function lightRidePose(c){
+ const b=c.rider.parts,cycle=c.model.pedal||c.model.lightRide==='cycle';
+ const wave=sin(c.spin*.45),kick=min(1,abs(c.speed)/2)*max(0,sin(clock*6));
+ for(const side of ['l','r']){
+  const s=side==='l'?-1:1;
+  let hip=.25+s*.28,knee=-.48;
+  if(cycle){
+   const z=s*.145*cos(c.spin*.45),y=.355+s*.145*wave;
+   c.pedals[s>0?1:0].position.set(s*.135,y,z);
+   const dy=.96-y,dz=.16-z;
+   knee=-2*Math.acos(clamp(hypot(dy,dz)/.84,0,1));hip=atan2(dz,dy)-knee/2;
+   }else if(c.model.sideways){hip=.2;knee=-.4}
+  else if(s<0&&c.model.lightRide!=='scoot'){hip-=kick*.44;knee-=kick*.25}
+  b[side+'Leg'].rotation.set(hip,0,s*.055);
+  b[side+'Knee'].rotation.x=knee;b[side+'Foot'].rotation.x=-hip-knee;
+ }
+}
+
+function rideSpecial(id){
+ return ({bmx:'Backflip',mountain:'Backflip',skate:'Kickflip',long:'Kickflip',kick:'Tailwhip',scoot:'Tailwhip'})[id];
+}
+function trickHint(c){
+ return c.trick?c.trick.name+' · '+(c.trick.failed?'Törmäys':'Ilmassa'):
+ 'Z Hyppy · Shift+Z '+rideSpecial(c.model.lightRide)+' · A/D+Z 360° · E Pois';
+}
+function startTrick(c,special,dir){
+ if(c.trick||c.landing>0)return;
+ const move=rideSpecial(c.model.lightRide);
+ const name=special?move:dir?'360° '+(dir<0?'vasemmalle':'oikealle'):move==='Kickflip'?'Ollie':'Bunny hop';
+ c.trick={time:0,duration:special?1.12:dir?.98:.74,name,spin:special?0:dir,special};
+}
+function trickHeight(t){return 4.905*t.time*(t.duration-t.time)}
+function tickTrick(c,dt){
+ c.landing=max(0,(c.landing||0)-dt);
+ const t=c.trick;
+ if(!t)return;
+ t.time+=dt;
+ if(t.time>=t.duration){
+  c.trick=null;c.landing=.22;
+  toast(t.name+(t.failed?' · Törmäys':' · Onnistui!'));
+ }
+}
+// Rotate around a local pivot without changing the wheel contact solver.
+function pivotRide(group,x,y,z,p){
+ group.rotation.set(x,y,z);
+ group.position.copy(p).sub(p.applyQuaternion(group.quaternion));
+}
+function poseTrick(c){
+ if(c.ctrl!=='player'){c.trick=null;c.landing=0}
+ const t=c.trick,rig=c.stuntRig,deck=c.deckPivot;
+ const u=t?t.time/t.duration:0,lift=sin(PI*u);
+ const angle=PI*(1-cos(PI*clamp((u-.1)/.8,0,1)));
+ const flip=t?.special&&t.name==='Backflip';
+ pivotRide(rig,flip?angle:.21*sin(2*PI*u),-(t?.spin||0)*angle,0,V(0,.84,0));
+ if(t)rig.position.y+=trickHeight(t);
+ if(deck){
+  const turn=t?.special?angle:0;
+  if(c.model.deck||c.model.lightRide==='skate')pivotRide(deck,0,0,turn,V(0,.12,0));
+  else pivotRide(deck,0,turn,0,V(0,0,-.48));
+ }
+ const b=c.rider.parts,squash=sin(PI*(c.landing||0)/.22);
+ const bend=deck?lift*.54+squash*.36:squash*.24;
+ b.hips.position.y=(deck?1.04:1.046)-.11*squash+(deck?.085:-.06)*lift;
+ for(const side of ['l','r']){
+  b[side+'Leg'].rotation.x+=bend;
+  b[side+'Knee'].rotation.x-=2*bend;
+  b[side+'Foot'].rotation.x+=bend;
+  if(c.model.deck||c.model.lightRide==='skate')b[side+'Arm'].rotation.z=(side==='l'?-1:1)*(.72+.75*lift);
+ }
+}

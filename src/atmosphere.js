@@ -41,7 +41,7 @@ function hourText() {
 }
 function weatherNow() {
   const w = book.prefs.weather;
-  return w === 'auto' ? ['sun', 'rain', 'sun', 'fog'][floor(clock / 155) % 4] : w;
+  return w === 'auto' ? ['sun', 'rain', 'sun', 'fog'][floor((multiplayer?multiplayer.time():clock) / 155) % 4] : w;
 }
 function configure() {
   const p = book.prefs;
@@ -71,20 +71,27 @@ function atmosphere(dt) {
     day = clamp((alt + 0.12) * 2.65, 0, 1),
     dusk = max(0, 1 - abs(alt) * 4);
   const u = sky.material.uniforms;
+  if(!u.orbit.value)u.orbitYaw.value=cam.yaw;
+  u.orbit.value=clamp((player.jumpY-280)/720,0,1);
   u.sunDir.value.set(70 * cos(phase), max(0.11, alt) * 103, 34).normalize();
   u.day.value = day;
+  streetLight.value.set(day,wet?1:0,dusk);
+  illuminateRoad(day,wet);
+  ambient.color.setHex(0x7796ca).lerp(new T.Color(0xa6c8fb),day);
+  ambient.groundColor.setHex(0x756558).lerp(new T.Color(0xb69b87),day);
+  for(const glow of level.userData.pathGlows||[])glow.opacity=.08+.82*(1-day);
   u.redSky.value = dusk;
   u.overcast.value = fog ? 1 : wet ? 0.77 : 0;
   u.cloudtime.value = clock * 0.002;
   sun.position.copy(sun.target.position).addScaledVector(u.sunDir.value, 82);
-  sun.intensity = room ? 1.05 : 0.18 + day * (wet || fog ? 0.38 : 1.32);
+  sun.intensity = room ? 1.05 : 0.12 + day * (wet || fog ? 0.34 : 1.25);
   sun.color.setHex(0x7197e5).lerp(new T.Color(0xffe6c6), day).lerp(new T.Color(0xff8543), dusk);
-  ambient.intensity = room ? 1.12 : 0.42 + day * 0.6;
+  ambient.intensity = room ? 1.12 : 0.39 + day * 0.51;
   scene.fog.color
     .setHex(0x182338)
-    .lerp(new T.Color(fog ? 0xa9bbc0 : wet ? 0x9caab5 : 0xe1d6c6), day)
+    .lerp(new T.Color(fog ? 0xa9bbc0 : wet ? 0x9caab5 : 0xb6cbdc), day)
     .lerp(new T.Color(0xe69774), dusk);
-  scene.fog.density = room ? 0.001 : fog ? 0.019 : wet ? 0.008 : 0.0042;
+  scene.fog.density = room ? 0.001 : fog ? 0.019 : wet ? 0.009 : 0.0058;
   shower.visible = wet && !room;
   if (shower.visible) {
     shower.position.set(player.x, floorY(player.x, player.y) - 3, -player.y);
@@ -97,7 +104,7 @@ function atmosphere(dt) {
     drops.attributes.position.needsUpdate = true;
   }
   const car = player.inCar?.craft?null:player.inCar;
-  tails.visible = !!(car && (keys.Space || driveAxis() * car.speed < 0));
+  tails.visible = !!(car && (keys.Space || (multiplayer&&(keys.ShiftLeft||keys.ShiftRight)) || driveAxis() * car.speed < 0));
   beam.intensity = car && lamps ? 4.7 : 0;
   if (car) {
     const front = car.kind === 'bike' ? 1 : 2.33;
@@ -164,10 +171,11 @@ function updateAudio() {
   const t = soundContext.currentTime,
     v = player.inCar;
   mixer.gain.value = paused || !document.hasFocus() ? 0 : book.prefs.volume;
+  updateGestureAudio();
   const sounding=v?.policeCar&&v.siren;
   motor.levelGain.gain.setTargetAtTime(sounding?.21:0,t,.015);
   if(sounding)motor.siren.frequency.setTargetAtTime(810+290*sin(t*5.7),t,.035);
-  motor.gain.gain.setTargetAtTime(v ? 0.18 : 0, t, 0.035);
+  motor.gain.gain.setTargetAtTime(v&&!v.model?.lightRide ? 0.18 : 0, t, 0.035);
   motor.hum.frequency.setTargetAtTime(v ? (v.kind === 'bike' ? 77 : 48) + abs(v.speed) * 4 : 48, t, 0.065);
   if (!v && player.speed > 0.6 && !player.jumpY && clock >= nextStep) {
     tone(room ? 127 : 91, 0.09, 0.26, 'triangle');
@@ -296,7 +304,11 @@ function extraHud() {
       ? 'Kiinniotto ' + min(100, Math.round((alertTime / 1.3) * 100)) + ' %'
       : clock - lastSeen < 0.25
         ? 'Takaa-ajo'
-        : 'Seuraava tähti poistuu · ' + max(0, Math.ceil(15 - clock + lastSeen)) + ' s';
+        : 'Seuraava tähti poistuu · ' + max(0, Math.ceil(stormRules.starSeconds - clock + lastSeen)) + ' s';
+  if(!room&&inBush(player,level.userData.bushes)){
+    risk.hidden=false;
+    risk.textContent='Puskassa piilossa'+(player.wanted?' | '+max(0,Math.ceil(stormRules.starSeconds-clock+lastSeen))+' s':'');
+  }
   $('danger').hidden = risk.hidden || alertTime <= 0;
   $('danger').value = alertTime;
   taskHud();

@@ -718,7 +718,7 @@ function settingsPage(root) {
     channelChat.people={};
     channelChat.lastTalk=null;
     try{
-      for(const k of Object.keys(localStorage))if(k.startsWith(npcPrefix)&&k!==npcPrefix+'enabled')localStorage.removeItem(k);
+      for(const k of Object.keys(localStorage))if(k.startsWith((window.NET_ACCOUNT?'net.'+window.NET_ACCOUNT.id+'.':'')+npcPrefix)&&!k.endsWith(npcPrefix+'enabled'))localStorage.removeItem(k);
       $('notice').textContent='Hahmojen muistit tyhjennetty.';
     }catch{$('notice').textContent='Selaimen tallennustilaa ei voitu tyhjentää.';}
   }).id='erase-npc';
@@ -753,6 +753,7 @@ function savePage(root) {
     'positive',
   );
   dl.id = 'export-save';
+  if(multiplayer)return;
   const restore = panel(
     root,
     'Palauta pelitilanne',

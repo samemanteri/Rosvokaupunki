@@ -1,12 +1,14 @@
 const normalSlot = 'rosvokaupunki.v2', testSlot = normalSlot + '.test';
 const vipSlot=normalSlot+'.vip', comboSlot=normalSlot+'.test-vip';
 function modeEnabled(slot){
+  if(window.NET_ACCOUNT)return false;
   try{return sessionStorage.getItem(slot)==='on' && !!validateSave(read(slot))}
   catch{return false}
 }
 const testMode=modeEnabled(testSlot), vipMode=modeEnabled(vipSlot);
 const SLOT=testMode&&vipMode?comboSlot:testMode?testSlot:vipMode?vipSlot:normalSlot;
 function toggleMode(slot,active){
+  if(window.NET_ACCOUNT)return toast('Vain yksinpelissä');
   if(!saveGame())throw Error();
   if(active){
     sessionStorage.removeItem(slot);
@@ -94,7 +96,7 @@ let lastQuery = 0,
   job = null;
 function store(k, value) {
   try {
-    localStorage.setItem(k, JSON.stringify(value));
+    localStorage.setItem(window.NET_ACCOUNT?'net.'+window.NET_ACCOUNT.id+'.'+k:k, JSON.stringify(value));
     return true;
   } catch {
     return false;
@@ -102,12 +104,13 @@ function store(k, value) {
 }
 function read(k) {
   try {
-    return JSON.parse(localStorage.getItem(k));
+    return JSON.parse(localStorage.getItem(window.NET_ACCOUNT?'net.'+window.NET_ACCOUNT.id+'.'+k:k));
   } catch {
     return null;
   }
 }
 function saveGame() {
+  if(window.NET_ACCOUNT)return true;
   if (!ready || restoring) return;
   const c = player.inCar;
   rememberParking();
@@ -128,6 +131,8 @@ function saveGame() {
     zoom: cam.dist,
     pitch: cam.pitch,
     car: c&&!room?.rampRide ? { policeCar:!!c.policeCar,beacons:!!c.beacons,siren:!!c.siren,alt:c.alt,modelId:c.model?.id, paint: c.paint, kind: c.kind, owned: !!c.owned, brokenDoor:c.brokenDoor, alarmLeft:max(0,(c.alarmUntil||0)-clock), ...newRideCondition() } : null,
+    deck:room?.deck||0,
+    lower: !!room?.lower,
     bunker: !!room?.bunker,
     garage: !!room?.garage,
     door: room?.b.id ?? null,
@@ -139,13 +144,13 @@ function saveGame() {
     cooldowns: Object.fromEntries(Object.entries(cooldowns).filter(([k, t]) => t > Date.now())),
     at: Date.now(),
   };
-  const ok = store(SLOT, data);
-  if (ok && SLOT===normalSlot) store('rosvo_money', player.money);
-  $('status').textContent = ok ? '✓  Tallennettu' : 'Tallennus estetty';
+  const ok = multiplayer ? multiplayer.queue(data) : store(SLOT, data);
+  if (ok && !multiplayer && SLOT===normalSlot) store('rosvo_money', player.money);
+  $('status').textContent = ok ? (multiplayer?'Verkkotallennus':'✓  Tallennettu') : 'Tallennus estetty';
   return ok;
 }
 function snapshot() {
-  return validateSave(read(SLOT));
+  return multiplayer ? multiplayer.snapshot() : validateSave(read(SLOT));
 }
 function validateSave(s) {
   if (
@@ -171,6 +176,7 @@ function disposeGroup(group) {
   }
   group.traverse((o) => {
     if (o.isInstancedMesh) drop(o);
+    if(o.isSprite&&o.userData.streetGlow){drop(o.material.map);drop(o.material);return}
     if (!o.isMesh) return;
     drop(o.geometry);
     for (const m of [].concat(o.material)) {
@@ -318,6 +324,7 @@ function mount(data, s = null) {
     buildRelief();
     planStreets();
     footprints();
+    level.userData.bushes=coverBushes();
     surface();
     buildings3D();
     scenery();
@@ -354,7 +361,7 @@ function mount(data, s = null) {
   stopMotion();
   player.inCar = null;
   alertTime = 0;
-  lastSeen = clock;
+  lastSeen = clock;policeLead=null;
   Object.assign(player, start);
   const craft=allRides.find(m=>m.craft&&m.id===s?.car?.modelId&&Object.hasOwn(property.collection,m.id));
   const altitude=craft?.air&&Number.isFinite(s.car.alt)?clamp(s.car.alt,0,110):0;
@@ -399,8 +406,7 @@ function mount(data, s = null) {
     player.y = door.y;
     player.heading = door.angle;
   }
-  restoreParking();
-  populate(entryLane(s));
+  if(!multiplayer){restoreParking();populate(entryLane(s))}
   paintNear(player.x, player.y);
   lastMap = -1;
   $('locname').textContent = world.name;
@@ -414,7 +420,7 @@ function mount(data, s = null) {
   }
   mountProgress();
   const garageLot=s?.garage&&door?.plan?.villa&&level.userData.lots.find(p=>p.door===door);
-  if (door) interior(garageLot?{...garageDoor(garageLot),name:s.bunker?'Jättihalli':'Autotalli',bunker:!!s.bunker&&lotDeed(garageLot).dig===3}:door, s);
+  if (door) interior(garageLot?{...garageDoor(garageLot),deck:s.lower&&s.bunker&&[3,4,5].includes(s.deck)?s.deck:0,lower:!!s.lower&&!!s.bunker&&lotDeed(garageLot).dig===3,name:s.lower?'Alahalli':s.bunker?'Jättihalli':'Autotalli',bunker:!!s.bunker&&lotDeed(garageLot).dig===3}:door, s);
   else if (s && !s.crossing) resumeDispute();
   // Publish a fully placed character even before the first animation frame.
   if (!player.inCar) pose(player, 0, 0);
@@ -698,6 +704,7 @@ function onlineMap(d, name, lat, lon) {
   return { name, lat, lon, streets, houses, trees, water, shops: readShopSigns(d.elements, coords) };
 }
 async function loadArea(lat, lon, name, signal) {
+  if(multiplayer)throw Error('Valitse pelin oma kaupunki');
   let y = 506 / 111320,
     x = y / cos(lat * toRad);
   let box = [lon - x, lat - y, lon + x, lat + y].map((n) => n.toFixed(6)).join(',');
@@ -777,7 +784,7 @@ $('home').onclick = () => {
 $('save').onclick = () => {
   const ok = saveGame();
   resume();
-  toast(ok ? 'Peli tallennettu' : 'Tallennus estetty');
+  toast(ok ? (multiplayer?'Tallennus lähetetään palvelimelle':'Peli tallennettu') : 'Tallennus estetty');
 };
 addEventListener('pagehide', saveGame);
 addEventListener('visibilitychange', () => {

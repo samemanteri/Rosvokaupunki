@@ -1,5 +1,7 @@
 # Rosvokaupunki
 
+[Moninpelin käyttöönotto ja palvelintallennus](MONINPELI.md) · Kutsupohjainen kokeilu omalle palvelimelle. Pages-versio toimii edelleen yksinpelinä.
+
 [**Pelaa selaimessa**](https://samemanteri.github.io/Rosvokaupunki/) · [Radio](https://samemanteri.github.io/Rosvokaupunki/Radio.html) · [Pelin ohjeet](KEHITYS.md) · [Julkaisut](https://github.com/samemanteri/Rosvokaupunki/releases)
 
 Rosvokaupunki on selaimessa pelattava avoimen maailman 3D-peli. Aloitat Helsingin keskustassa 150 euroa taskussa. Voit tutkia 31 kaupunkia jalan, autolla tai moottoripyörällä. Kahdeksan keskustaa perustuu oikeisiin karttoihin ja 23 kaupunkia on kuvitteellisia.

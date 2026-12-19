@@ -394,7 +394,314 @@ const pocketRecipes = [
   ['Pullamaito', 'milk', 'bun', 'hyppy', 'juoksu'],
   ['Retkieväs', 'bread', 'juice', 'askel', 'hyppy'],
 ];
+const homeRecipes=[
+ ['Kaurapuuro','Keitä','pack-puuro','milk'],
+ ['Marjatuorepuuro','Sekoita','pack-puuro','menu-mustikat'],
+ ['Banaaniletut','Paista','banana','milk'],
+ ['Tomaattikeitto','Keitä','menu-tomaattimehu','milk'],
+ ['Mustikkapiirakka','Paista','menu-mustikat','pack-puuro'],
+ ['Suklaakeksi','Paista','pack-blue','pack-puuro'],
+ ['Mysli ja jogurtti','Sekoita','pack-jogurtti','pack-puuro'],
+ ['Munaleipä','Kokoa','pack-leipa','menu-munakokkeli'],
+ ['Keksipirtelö','Sekoita','menu-suklaakeksi','milk'],
+ ['Banaanismoothie','Soseuta','banana','pack-jogurtti'],
+ ['Mansikkapirtelö','Sekoita','menu-mansikat','menu-vaniljajäätelö'],
+ ['Kiivi-omenasmoothie','Soseuta','menu-kiivi','apple'],
+ ['Mangosmoothie','Soseuta','menu-mango','pack-jogurtti'],
+ ['Kaakao','Kuumenna','pack-blue','milk'],
+ ['Jäälatte','Sekoita','menu-espresso','milk'],
+ ['Vesimelonivesi','Sekoita','menu-vesimeloni','menu-lähdevesi']
+];
+// Ingredients without a shop entry are bought by the portion at the counter.
+const kitchenBook=`Keitä
+Riisipuuro:Riisi,Maito
+Mannapuuro:Mannasuurimot,Maito
+Kanakeitto:Kana,Peruna,Porkkana
+Sienikeitto:Herkkusienet,Kerma
+Pinaattikeitto:Pinaatti,Maito
+Linssikeitto:Linssit,Tomaatti
+Kurpitsakeitto:Kurpitsa,Kerma
+Makkarakeitto:Grillimakkara,Peruna
+Porkkanasosekeitto:Porkkana,Kerma
+Sipulikeitto:Sipuli,Patonki
+Kesäkeitto:Peruna,Kukkakaali,Maito
+Hernekeitto:Herneet,Sipuli
+Paista
+Juustomunakas:Kananmuna,Juusto
+Pekoni ja munat:Pekoni,Kananmuna
+Munakokkeli:Kananmuna,Maito
+Paistetut muikut:Muikut,Ruisjauho
+Ahvenfileet:Ahven,Voi
+Silakkapihvit:Silakka,Ruisjauho
+Punajuuripihvit:Punajuuri,Kananmuna
+Pinaattiletut:Pinaatti,Maito,Vehnäjauho
+Sipulirenkaat:Sipuli,Vehnäjauho
+Mozzarellatikut:Mozzarella,Korppujauho
+Grillaa
+Naudanfileepihvi:Naudanfilee,Voi
+Broilerivartaat:Kana,Paprika
+Possunkylki:Porsaankylki,BBQ-kastike
+Maissintähkä:Maissi,Voi
+Halloumivartaat:Halloumi,Paprika
+Grillatut herkkusienet:Herkkusienet,Voi
+Karitsankyljykset:Karitsa,Rosmariini
+Grillattu paprika:Paprika,Oliiviöljy
+BBQ-kanansiivet:Kanansiivet,BBQ-kastike
+Kokoa
+Avokadoleipä:Ruisleipä,Avokado
+Katkarapuleipä:Katkaravut,Patonki
+Kinkku-juustoleipä:Kinkku,Juusto,Ruisleipä
+Kanapatonki:Kana,Patonki
+Tonnikalapatonki:Tonnikala,Patonki
+Mozzarellapanini:Mozzarella,Sämpylä,Tomaatti
+Pestoleipä:Pesto,Focaccia
+Pekonileipä:Pekoni,Sämpylä
+Kurkkuleipä:Kurkku,Ruisleipä
+Sienileipä:Herkkusienet,Ruisleipä
+Nyhtöpossuleipä:Nyhtöpossu,Sämpylä
+Rapeat kalatacot:Kalapuikot,Tortilla,Kaali
+Sekoita
+Kreikkalainen salaatti:Feta,Oliivit,Kurkku
+Caesarsalaatti:Roomansalaatti,Parmesaani,Krutongit
+Tonnikalasalaatti:Tonnikala,Kurkku,Salaatti
+Halloumisalaatti:Halloumi,Tomaatti,Salaatti
+Perunasalaatti:Peruna,Sipuli,Majoneesi
+Punajuurisalaatti:Punajuuri,Omena
+Waldorfinsalaatti:Omena,Selleri,Saksanpähkinä
+Caprese:Mozzarella,Tomaatti,Basilika
+Kikhernesalaatti:Kikherneet,Kurkku,Tomaatti
+Vesimeloni-fetasalaatti:Vesimeloni,Feta
+Kypsennä uunissa
+Uunikuha:Kuha,Sitruuna
+Kalapuikot:Seiti,Korppujauho
+Kuha ja perunat:Kuha,Peruna
+Kasvislasagne:Lasagnelevyt,Kesäkurpitsa,Tomaatti
+Kukkakaaligratiini:Kukkakaali,Juusto,Kerma
+Täytetty munakoiso:Munakoiso,Riisi,Tomaatti
+Bataattiranskalaiset:Bataatti,Oliiviöljy
+Makaronilaatikko:Makaroni,Jauheliha,Maito
+Kaalilaatikko:Kaali,Jauheliha,Riisi
+Pizza Margherita:Pizzataikina,Mozzarella,Tomaatti
+Hauduta
+Tonnikalapasta:Tonnikala,Pasta,Kerma
+Linssipata:Linssit,Porkkana,Sipuli
+Kasvisrisotto:Riisi,Paprika,Parmesaani
+Parsakaalipasta:Parsakaali,Pasta
+Paella:Riisi,Katkaravut,Paprika
+Chili con carne:Jauheliha,Pavut,Chili
+Shakshuka:Tomaatti,Kananmuna,Paprika
+Couscouspata:Couscous,Porkkana,Kikherneet
+Sienirisotto:Riisi,Herkkusienet,Parmesaani
+Karjalanpaisti:Naudanliha,Sianliha,Porkkana
+Leivo
+Brownie:Taloussuklaa,Voi,Kananmuna
+Suklaadonitsi:Vehnäjauho,Suklaa,Hiiva
+Kanelikierre:Pullataikina,Kaneli
+Mansikkakakku:Kakkupohja,Mansikat,Kerma
+Sitruunatorttu:Piirakkapohja,Sitruuna,Kananmuna
+Mustikkamuffini:Mustikat,Vehnäjauho,Kananmuna
+Marjapavlova:Marenki,Vadelmat,Kerma
+Omenapiirakka:Omena,Piirakkapohja
+Pannukakku:Maito,Kananmuna,Vehnäjauho
+Juustokakku:Tuorejuusto,Suklaakeksi,Kerma
+Valmista
+Tofuwokki:Tofu,Parsakaali,Soijakastike
+Poke bowl:Riisi,Avokado,Lohi
+Quesadilla:Tortilla,Juusto,Paprika
+Popcorn:Popcornjyvät,Voi
+Nachot ja salsa:Maissilastut,Tomaatti,Chili
+Vadelmamousse:Vadelmat,Kerma
+Kinuskijäätelö:Kinuski,Vaniljajäätelö
+Vohveli:Vehnäjauho,Maito,Voi
+Suklaakakku:Kakkupohja,Suklaa,Kerma
+Mausta
+Kurkkuvesi:Kurkku,Lähdevesi
+Minttuvesi:Minttu,Lähdevesi
+Sitruunavesi:Sitruuna,Lähdevesi
+Limevesi:Lime,Lähdevesi
+Vadelmavesi:Vadelmat,Lähdevesi
+Mustikkavesi:Mustikat,Lähdevesi
+Mansikkavesi:Mansikat,Lähdevesi
+Greippivesi:Greippi,Lähdevesi
+Omenavesi:Omena,Lähdevesi
+Hiilihapota
+Päärynälimonadi:Päärynä,Kivennäisvesi
+Vadelmalimonadi:Vadelmat,Kivennäisvesi
+Inkivääriolut (0 %):Inkivääri,Kivennäisvesi
+Veriappelsiinilimonadi:Veriappelsiini,Kivennäisvesi
+Mustikkalimonadi:Mustikat,Kivennäisvesi
+Seljankukkalimonadi:Seljankukka,Kivennäisvesi
+Kirsikkalimonadi:Kirsikat,Kivennäisvesi
+Raparperilimonadi:Raparperi,Kivennäisvesi
+Lime-limonadi:Lime,Kivennäisvesi
+Mehusta
+Mustikkamehu:Mustikat,Sokeri
+Mansikkamehu:Mansikat,Sokeri
+Vadelmamehu:Vadelmat,Sokeri
+Tyrnimehu:Tyrni,Sokeri
+Lakkamehu:Lakka,Sokeri
+Karviaismehu:Karviainen,Sokeri
+Punaherukkamehu:Punaherukka,Sokeri
+Aroniamehu:Aronia,Sokeri
+Variksenmarjamehu:Variksenmarja,Sokeri
+Kirsikkamehu:Kirsikat,Sokeri
+Purista
+Päärynämehu:Päärynä,Vesi
+Mangomehu:Mango,Vesi
+Guavamehu:Guava,Vesi
+Greippimehu:Greippi,Vesi
+Rypälemehu:Viinirypäleet,Vesi
+Granaattiomenamehu:Granaattiomena,Vesi
+Persikkamehu:Persikka,Vesi
+Passionhedelmämehu:Passionhedelmä,Vesi
+Aprikoosimehu:Aprikoosi,Vesi
+Vesimelonimehu:Vesimeloni,Vesi
+Hauduta ja jäähdytä
+Sitruunajäätee:Sitruuna,Musta tee
+Mangojäätee:Mango,Musta tee
+Vadelmajäätee:Vadelmat,Musta tee
+Minttujäätee:Minttu,Musta tee
+Jasmiinijäätee:Jasmiini,Musta tee
+Limejäätee:Lime,Musta tee
+Hibiskusjäätee:Hibiskus,Musta tee
+Omenajäätee:Omena,Musta tee
+Litsijäätee:Litsi,Musta tee
+Mustikkajäätee:Mustikat,Musta tee
+Valmista
+Americano:Espresso,Vesi
+Cortado:Espresso,Maito
+Flat white:Tuplaespresso,Maito
+Caffè mocha:Espresso,Kaakao
+Latte macchiato:Espresso,Maitovaahto
+Karamellilatte:Espresso,Kinuski,Maito
+Vaniljalatte:Espresso,Vanilja,Maito
+Cold brew:Kahvipavut,Vesi
+Vatkaa
+Banaanipirtelö:Banaani,Maito,Vaniljajäätelö
+Mustikkapirtelö:Mustikat,Maito,Vaniljajäätelö
+Vadelmapirtelö:Vadelmat,Maito,Vaniljajäätelö
+Kinuskipirtelö:Kinuski,Maito,Vaniljajäätelö
+Mangopirtelö:Mango,Maito,Vaniljajäätelö
+Minttusuklaapirtelö:Minttu,Suklaa,Maito,Vaniljajäätelö
+Pistaasipirtelö:Pistaasi,Maito,Vaniljajäätelö
+Kookospirtelö:Kookos,Maito,Vaniljajäätelö
+Lakritsipirtelö:Lakritsi,Maito,Vaniljajäätelö
+Soseuta
+Mango-passionhedelmäsmoothie:Mango,Passionhedelmä,Valio A+ Luonnonjogurtti
+Ananas-kookossmoothie:Ananas,Kookos,Valio A+ Luonnonjogurtti
+Mustikka-kaurasmoothie:Mustikat,Elovena Kaurahiutaleet,Valio A+ Luonnonjogurtti
+Vadelma-banaanismoothie:Vadelmat,Banaani,Valio A+ Luonnonjogurtti
+Avokado-limesmoothie:Avokado,Lime,Valio A+ Luonnonjogurtti
+Pinaatti-päärynäsmoothie:Pinaatti,Päärynä,Valio A+ Luonnonjogurtti
+Persikka-aprikoosismoothie:Persikka,Aprikoosi,Valio A+ Luonnonjogurtti
+Mansikka-kiivismoothie:Mansikat,Kiivi,Valio A+ Luonnonjogurtti
+Tyrni-porkkanasmoothie:Tyrni,Porkkana,Valio A+ Luonnonjogurtti
+Sekoita
+Isotoninen sitrusjuoma:Sitruuna,Elektrolyyttijauhe,Vesi
+Mangoelektrolyyttijuoma:Mango,Elektrolyyttijauhe,Vesi
+Limeurheilujuoma:Lime,Elektrolyyttijauhe,Vesi
+Appelsiiniurheilujuoma:Appelsiini,Elektrolyyttijauhe,Vesi
+Marjaurheilujuoma:Mustikat,Vadelmat,Elektrolyyttijauhe,Vesi
+Vesimeloniurheilujuoma:Vesimeloni,Elektrolyyttijauhe,Vesi
+Ananasurheilujuoma:Ananas,Elektrolyyttijauhe,Vesi
+Greippiurheilujuoma:Greippi,Elektrolyyttijauhe,Vesi
+Omenaurheilujuoma:Omena,Elektrolyyttijauhe,Vesi
+Ravista
+Virgin mojito:Lime,Minttu,Kivennäisvesi
+Virgin colada:Ananasmehu,Kookosmaito
+Shirley Temple:Inkivääriolut (0 %),Grenadiini
+Mansikkafizz:Mansikat,Kivennäisvesi
+Mango sunrise:Mangomehu,Grenadiini
+Karpalo spritz:Karpalomehu,Kivennäisvesi
+Kurkku cooler:Kurkku,Minttu,Kivennäisvesi
+Passion sour (0 %):Passionhedelmämehu,Sitruuna
+Vadelma tonic:Vadelmat,Tonic`;
+function kitchenRows(){
+ const byName=new Map(groceries.map(g=>[g[2],g]));
+ const byId=new Map(groceries.map(g=>[g[0],g]));
+ const rows=homeRecipes.map(([name,verb,...ids])=>({out:byName.get(name),verb,parts:ids.map(id=>byId.get(id))}));
+ let verb;
+ for(const line of kitchenBook.split(/\r?\n/)){
+  const [name,list]=line.split(':');
+  if(!list){verb=name;continue}
+  const parts=list.split(',').map(label=>byName.get(label)??[null,'🧺',label,['Vesi','Kaneli','Rosmariini','Basilika','Chili','Vanilja'].includes(label)?0:/liha|filee|Kuha|Katkaravut|Karitsa|Kana$|Lohi/.test(label)?4:1]);
+  rows.push({out:byName.get(name),verb,parts});
+ }
+ return rows;
+}
+function atHomeKitchen(){
+ if(multiplayer||!homeNow())return false;
+ const id=nearActivity()?.id;
+ return id==='kitchen'||(id==='table'&&!layoutNow());
+}
+function homeCooking(root,refreshRecipes){
+ const card=phoneCard(root,'🍳 Kotikeittiö','Tee annos reppuun. Puuttuvat ainekset voit ostaa tästä. Vesi ja mausteet ovat ilmaisia.');
+ const bag=book.market.bag;
+ const rows=kitchenRows();
+ const tabs=ui(card,'div'),body=ui(card,'div');
+ const status=ui(card,'p');status.setAttribute('role','status');
+ let busy=false;
+ function show(key){
+  if(busy)return;
+  body.replaceChildren();status.textContent='';
+  const search=ui(body,'input');search.type='search';search.placeholder='Hae reseptiä tai ainesta';
+  search.id='recipe-search';search.style.cssText='width:100%;padding:10px;box-sizing:border-box;margin-bottom:6px;border-radius:10px';
+  const select=ui(body,'select');select.id='recipe-choice';
+  select.setAttribute('aria-label','Resepti');
+  select.style.cssText='width:100%;padding:10px;border-radius:10px;background:#142938;color:white';
+  const count=ui(body,'small');
+  function filter(){
+   const term=search.value.trim().toLowerCase();
+   select.replaceChildren();status.textContent='';
+   rows.forEach(({out,parts},i)=>{
+    if(portions.get(out[0]).key===key&&[out,...parts].some(g=>g[2].toLowerCase().includes(term)))select.add(new Option(out[2],i));
+   });
+   count.textContent=select.length+' / 100 reseptiä';
+   select.disabled=!select.length;
+   draw();
+  }
+  const detail=ui(body,'div');
+  function draw(){
+   detail.replaceChildren();if(!select.length){ui(detail,'p','Ei osumia. Kokeile toista hakusanaa.');return}
+   const {out:[id,icon,name,,bonus,seconds,group],verb,parts}=rows[select.value];
+   groceryPicture(detail,id,icon,group);
+   ui(detail,'p',(key==='thirst'?'Jano':'Nälkä')+' −'+portions.get(id).amount+' % · '+boosts[bonus]+' · '+seconds+' s');
+   for(const [k,pic,label,price] of parts)ui(detail,'p',pic+' '+label+' · '+(bag[k]?'repussa '+bag[k]:!price?'kaapissa':'osta '+price+' €'));
+   const cost=()=>parts.reduce((sum,[k,,,price])=>sum+(bag[k]?0:price),0);
+   const price=cost();
+   ui(detail,'p','Rahaa '+player.money+' € · '+name+' repussa '+bag[id]+'/9');
+   const start=appButton(detail,bag[id]>=9?'Reppu täynnä':price>player.money?'Rahat eivät riitä':price?'Osta puuttuvat ja valmista · '+price+' €':verb+' · omat ainekset',()=>{
+    if(busy||!start.isConnected||!atHomeKitchen()||cost()!==price||bag[id]>=9||player.money<price)return;
+    busy=search.disabled=select.disabled=start.disabled=true;
+    status.textContent=verb+' · '+name;
+    const bar=ui(detail,'progress');bar.style.width='100%';bar.max=key==='thirst'?1800:3000;
+    const begin=performance.now();
+    function cook(now){
+     if(!card.isConnected||$('phone').hidden||!paused||!atHomeKitchen())return;
+     bar.value=now-begin;
+     if(bar.value<bar.max)return requestAnimationFrame(cook);
+     busy=search.disabled=select.disabled=false;
+     if(book.market.bag!==bag||cost()!==price||player.money<price||bag[id]>=9){status.textContent='Valmistus keskeytyi';draw();return}
+     for(const [k] of parts)if(bag[k])bag[k]--;
+     player.money-=price;bag[id]++;book.pocket.bakes++;
+     root.querySelector('.pk-banner strong').textContent='Kokkauksia '+book.pocket.bakes;
+     for(const update of refreshRecipes)update();
+     status.textContent=name+' valmis! T → '+(key==='thirst'?'Juomat':'Ruoat')+(saveGame()?'':' · Tallennus epäonnistui');
+     draw();
+    }
+    requestAnimationFrame(cook);
+   },'prepare-home');
+   start.disabled=bag[id]>=9||price>player.money;
+  }
+  search.oninput=filter;select.onchange=()=>{status.textContent='';draw()};filter();
+ }
+ appButton(tabs,'🍲 Ruoat · 100',()=>show('hunger'),'recipe-food');
+ appButton(tabs,'🥤 Juomat · 100',()=>show('thirst'),'recipe-drink');
+ show('hunger');
+}
 function kitchenApp(root) {
+  const refreshRecipes=[];
+  if(atHomeKitchen())homeCooking(root,refreshRecipes);
   const m = book.market,
     c = pocketStat(
       root,
@@ -410,20 +717,28 @@ function kitchenApp(root) {
       items.map(([id, icon, label]) => icon + ' ' + label + ' × ' + m.bag[id]).join(' · '),
     );
     ui(card, 'p', boosts[x] + ' ja ' + boosts[y]);
-    const ready = () => m.bag[f] && m.bag[g] && m.boost[x] < 300 && m.boost[y] < 300;
+    const ready = () => m.bag[f] && m.bag[g] && (m.boost[x] < 300 && m.boost[y] < 300 || m[portions.get(f).key] || m[portions.get(g).key]);
     btn(
       card,
       ready() ? 'Valmista ja syö' : !m.bag[f] || !m.bag[g] ? 'Aineksia puuttuu' : 'Etu on jo täynnä',
       () => {
         if (!card.isConnected || !ready()) return;
-        m.bag[f]--;
-        m.bag[g]--;
+        mealAnimation(f,name,()=>{
+        consumePortion(m,f);
+        consumePortion(m,g);
         for (const k of [x, y]) m.boost[k] = min(300, m.boost[k] + 90);
         book.pocket.bakes++;
-        refreshApp('Keittiö');
+        saveGame();refreshApp('Keittiö');
+        });
       },
       !ready(),
     ).id = 'cook-' + i;
+    refreshRecipes.push(()=>{
+      card.querySelector('p').textContent=items.map(([id,icon,label])=>icon+' '+label+' × '+m.bag[id]).join(' · ');
+      const button=card.querySelector('button');
+      button.disabled=!ready();
+      button.textContent=ready()?'Valmista ja syö':!m.bag[f]||!m.bag[g]?'Aineksia puuttuu':'Etu on jo täynnä';
+    });
   }
   appButton(
     root,

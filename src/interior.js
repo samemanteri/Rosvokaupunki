@@ -100,6 +100,8 @@ function findDoors() {
   stand(new T.BoxGeometry(), new T.MeshBasicMaterial({ color: 0xffa53a }), windowLight);
 }
 function roomBlocked(x, y, r = 0.34) {
+  if(room?.lower&&y< -23.85+r)return true;
+  if(room?.bunker&&abs(y-12)<r+.06&&abs(x-19)<2.1&&abs(x-19)+r>1.92*(roomScene.userData.lift?.open||0))return true;
   if(room?.bunker&&y< -23.85+r)return rampBlocked(x,y,r);
   if(room?.garage&&!room.bunker&&room.bay.deed.dig===3&&y>4.45-r&&y<4.6&&abs(x+3)<1.76-r)return false;
   if (room?.plan) return homeBlocked(layoutNow(), x, y, r);
@@ -223,14 +225,14 @@ function interior(door, saved) {
     bulb.position.set(-1.6, 2.52, 1);
     roomScene.add(bulb);
   }
-  if(door.garage&&door.bay.deed.dig===3)buildRamp(box,door);
+  if(!door.lower&&door.garage&&door.bay.deed.dig===3)buildRamp(box,door);
   furnishStudio();
   roomScene.add(player.group);
   player.x = door.garage&&!door.bunker?2.05:0;
   player.y = door.bunker?-15:door.garage?-3.2:door.plan ? -layoutNow().Y + 2.05 : -2.1;
   player.heading = cam.yaw = cam.orbit = 0;
   if (door.plan?.floors === 2 && [2,4].includes(saved?.storey)) layoutNow().upper = true;
-  if(door.bunker&&saved&&abs(saved.y+24)<2.7)setHallDoor(1);
+  if(!door.lower&&door.bunker&&saved&&abs(saved.y+24)<2.7)setHallDoor(1);
   if (saved && !roomBlocked(saved.x, saved.y)) {
     player.x = saved.x;
     player.y = saved.y;
@@ -246,7 +248,7 @@ function interior(door, saved) {
 function leaveRoom(persist = true) {
   if (inCustody()) return lockedNotice();
   if (!room) return;
-  lastSeen = clock;
+  // Leaving cover alone does not count as a sighting.
   if(room.shell){
     room.shell.visible=true;
     level.position.set(0,0,0);

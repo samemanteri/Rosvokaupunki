@@ -82,7 +82,7 @@ function arrest() {
   player.money -= fine;
   book.fines += fine;
   note('Sakko −' + fine + ' €');
-  player.wanted = 0;
+  player.wanted = 0;player.down=0;
   alertTime = 0;
   player.robbing = null;
   syncCops();
@@ -114,6 +114,8 @@ function arrest() {
   toast('Jäit kiinni · Sakko ' + fine + ' €');
 }
 function poolDepth(x, y) {
+  if(room?.deck)return 0;
+  if(room?.lower)return spaDepth(x,y);
   if(!room)return lakeDepth(x,y);
   return room?.civic === 'pool' ? 1.19 * clamp(min(3.39 - abs(x), y + 1.48, 3.78 - y) / 0.83, 0, 1) : 0;
 }
